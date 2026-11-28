@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NUSA MEDIA CENTER — Kartu Anggota Digital</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --purple-dark: #260b47;
+      --purple-mid: #4c1378;
+      --gold: #eab308;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 40px; }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    header h1 { font-size: 1.05rem; font-weight: 700; letter-spacing: 0.3px; }
+    header span { font-size: 0.75rem; opacity: 0.85; display: block; }
+
+    .container { max-width: 720px; margin: 0 auto; padding: 16px; }
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    h2 { font-size: 1.15rem; margin-bottom: 12px; color: var(--text); }
+    p.sub { font-size: 0.85rem; color: var(--muted); margin-bottom: 16px; line-height: 1.4; }
+
+    .form-group { margin-bottom: 14px; }
+    label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 5px; color: #334155; }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      font-size: 0.92rem;
+      background: #fff;
+      color: var(--text);
+    }
+    input:focus, select:focus { outline: none; border-color: var(--primary); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 9px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; width: 100%; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-sm { padding: 7px 11px; font-size: 0.78rem; width: auto; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: #fee2e2; color: var(--danger); border: 1px solid #fecaca; }
+    .btn-white { background: rgba(255,255,255,0.18); color: #fff; }
+
+    .alert {
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.83rem;
+      margin-bottom: 14px;
+      display: none;
+    }
+    .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    .alert-success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+
+    .toolbar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+    .toolbar-row { display: flex; gap: 8px; }
+    .toolbar-row input { flex: 1; }
+    .toolbar-row select { width: 135px; }
+
+    .member-item {
+      display: flex;
+      gap: 12px;
+      padding: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 10px;
+      align-items: flex-start;
+    }
+    .avatar {
+      width: 56px;
+      height: 56px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: #e2e8f0;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: var(--muted);
+      font-size: 1.1rem;
+    }
+    .member-info { flex: 1; min-width: 0; }
+    .member-name { font-weight: 700; font-size: 0.96rem; margin-bottom: 2px; }
+    .member-meta { font-size: 0.8rem; color: var(--muted); line-height: 1.4; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      margin-top: 5px;
+    }
+    .badge-aktif { background: #dcfce7; color: #166534; }
+    .badge-nonaktif { background: #fee2e2; color: #991b1b; }
+    .member-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+      overflow-y: auto;
+    }
+    .modal {
+      background: #fff;
+      width: 100%;
+      max-width: 520px;
+      border-radius: 14px;
+      padding: 20px;
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .close-btn { background: none; border: none; font-size: 1.4rem; cursor: pointer; color: var(--muted); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    /* Kartu Fisik Cetak: Depan Logo NMC & Belakang QR */
+    .print-sheet {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      padding: 8px 0 16px;
+    }
+    .physical-card {
+      width: 100%;
+      max-width: 340px;
+      aspect-ratio: 54 / 85.6;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid #d8b4fe;
+      box-shadow: 0 10px 24px rgba(38, 11, 71, 0.24);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .card-front {
+      background:
+        radial-gradient(circle at 82% 18%, rgba(234, 179, 8, 0.16), transparent 42%),
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 2px, transparent 2px, transparent 14px),
+        linear-gradient(175deg, var(--purple-dark) 0%, var(--purple-mid) 71%, #ffffff 71%, #ffffff 100%);
+      color: #ffffff;
+      padding: 14px 0 0;
+    }
+    .front-upper {
+      padding: 0 18px;
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .front-top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .front-kicker {
+      font-size: 0.56rem;
+      font-weight: 700;
+      letter-spacing: 0.7px;
+      line-height: 1.3;
+      color: #f3e8ff;
+      text-transform: uppercase;
+    }
+    .front-crest {
+      width: 24px;
+      height: 24px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1.5px solid var(--gold);
+      color: var(--gold);
+      font-size: 0.58rem;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .front-punch {
+      width: 42px;
+      height: 7px;
+      background: #f8fafc;
+      border-radius: 99px;
+      margin: 8px auto 6px;
+      border: 1px solid rgba(15, 23, 42, 0.35);
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.3);
+    }
+    .front-center-logo {
+      text-align: center;
+      margin: auto 0;
+      padding: 6px 0 12px;
+    }
+    .nmc-badge-title {
+      font-size: 2.85rem;
+      font-weight: 900;
+      font-style: italic;
+      letter-spacing: -2px;
+      line-height: 0.92;
+      color: var(--gold);
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+    }
+    .nmc-badge-org {
+      margin-top: 6px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      color: #ffffff;
+      text-transform: uppercase;
+    }
+    .front-gold-wave {
+      height: 12px;
+      border-top: 3px solid var(--gold);
+      border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+      background: linear-gradient(180deg, rgba(234, 179, 8, 0.25) 0%, transparent 100%);
+      margin: 0 -18px;
+    }
+    .front-pattern-strip {
+      height: 12px;
+      background:
+        radial-gradient(circle, #9f1239 2px, transparent 2.5px) 0 0 / 8px 8px,
+        radial-gradient(circle, var(--gold) 1.5px, transparent 2px) 4px 4px / 8px 8px;
+      background-color: #ffffff;
+    }
+    .front-media-footer {
+      background: #ffffff;
+      color: #2e0b57;
+      text-align: center;
+      padding: 8px 12px 14px;
+      font-size: 1.5rem;
+      font-weight: 900;
+      letter-spacing: 2.5px;
+      line-height: 1;
+    }
+
+    .card-back {
+      background:
+        radial-gradient(circle at 50% 25%, rgba(76, 19, 120, 0.08), transparent 65%),
+        linear-gradient(180deg, #faf5ff 0%, #ffffff 35%, #f3e8ff 100%);
+      padding: 20px 18px;
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+    }
+    .back-top-tag {
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 1.4px;
+      color: var(--purple-mid);
+      text-transform: uppercase;
+      border-bottom: 2px solid var(--gold);
+      padding-bottom: 4px;
+    }
+    .back-qr-frame {
+      background: #ffffff;
+      padding: 12px;
+      border-radius: 14px;
+      border: 2px solid #e9d5ff;
+      box-shadow: 0 6px 16px rgba(76, 19, 120, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .back-bottom-bar {
+      width: 100%;
+      background: var(--purple-dark);
+      color: var(--gold);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.64rem;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+
+    /* Kartu Digital Saat QR Dipindai */
+    .digital-member-card {
+      width: 100%;
+      max-width: 380px;
+      margin: 0 auto 14px;
+      background: linear-gradient(145deg, var(--purple-dark) 0%, var(--purple-mid) 68%, #1e1b4b 100%);
+      color: #ffffff;
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 10px 22px rgba(38, 11, 71, 0.24);
+      border: 1px solid rgba(234, 179, 8, 0.45);
+    }
+    .dm-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(234, 179, 8, 0.35);
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      color: var(--gold);
+    }
+    .dm-body { display: flex; gap: 12px; align-items: center; }
+    .dm-photo {
+      width: 68px;
+      height: 82px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: #e2e8f0;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      flex-shrink: 0;
+      border: 2px solid var(--gold);
+    }
+    .dm-name { font-size: 1rem; font-weight: 800; margin-bottom: 4px; color: #ffffff; }
+    .dm-row { font-size: 0.76rem; color: #f3e8ff; line-height: 1.45; }
+
+    .hidden { display: none !important; }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      header, .container, #memberModal, #digitalCardModal, #printCardModal .modal-header, .print-hide {
+        display: none !important;
+      }
+      #printCardModal {
+        display: block !important;
+        position: static !important;
+        background: none !important;
+        padding: 0 !important;
+      }
+      #printCardModal .modal {
+        box-shadow: none !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+        max-height: none !important;
+      }
+      .print-sheet { gap: 8mm; padding: 0; }
+      .physical-card {
+        width: 54mm;
+        height: 85.6mm;
+        max-width: 54mm;
+        box-shadow: none !important;
+        page-break-inside: avoid;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>NUSA MEDIA CENTER</h1>
+    <span id="headerSubtitle">Sistem Manajemen Anggota</span>
+  </div>
+  <div style="display:flex; gap:6px;">
+    <button id="btnConfig" class="btn btn-sm btn-white" onclick="openConfigModal()">⚙️ API</button>
+    <button id="btnLogout" class="btn btn-sm btn-white hidden" onclick="logout()">Keluar</button>
+  </div>
+</header>
+
+<div class="container">
+  <div id="globalAlert" class="alert"></div>
+
+  <!-- VIEW KARTU DIGITAL SAAT DIBUKA LEWAT QR (?token=...) -->
+  <div id="qrScanCardView" class="card hidden">
+    <h2>Kartu Anggota Digital</h2>
+    <p class="sub">Data keanggotaan terverifikasi dari basis data <b>NUSA MEDIA CENTER</b>.</p>
+    <div id="scannedCardContainer"></div>
+    <button class="btn btn-outline" onclick="clearTokenParam()">Kembali ke Halaman Utama</button>
+  </div>
+
+  <!-- VIEW 1: SETUP KONEKSI SUPABASE -->
+  <div id="setupView" class="card hidden">
+    <h2>1. Hubungkan ke Supabase</h2>
+    <p class="sub">Tempelkan <b>Project URL</b> dan <b>Publishable Key</b> dari Supabase Anda. Data ini disimpan aman di browser perangkat Anda.</p>
+    <div class="form-group">
+      <label>Project URL</label>
+      <input type="url" id="inputUrl" placeholder="https://xxxxxxxxxxxx.supabase.co" />
+    </div>
+    <div class="form-group">
+      <label>Publishable Key</label>
+      <input type="text" id="inputKey" placeholder="sb_publishable_..." />
+    </div>
+    <button class="btn btn-primary" onclick="saveConfig()">Simpan & Lanjutkan</button>
+  </div>
+
+  <!-- VIEW 2: LOGIN ADMIN -->
+  <div id="loginView" class="card hidden">
+    <h2>Login Admin</h2>
+    <p class="sub">Masuk menggunakan akun email & password yang terdaftar di menu <b>Authentication → Users</b> Supabase.</p>
+    <form onsubmit="handleLogin(event)">
+      <div class="form-group">
+        <label>Email Admin</label>
+        <input type="email" id="loginEmail" required placeholder="admin@nusamediacenter.id" />
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="loginPassword" required placeholder="••••••••" />
+      </div>
+      <button type="submit" class="btn btn-primary" id="btnLoginSubmit">Masuk ke Dashboard</button>
+    </form>
+  </div>
+
+  <!-- VIEW 3: DASHBOARD ANGGOTA -->
+  <div id="dashboardView" class="hidden">
+    <div class="card" style="padding:14px;">
+      <div class="toolbar">
+        <button class="btn btn-primary" onclick="openMemberModal()">+ Tambah Anggota Baru</button>
+        <div class="toolbar-row">
+          <input type="text" id="searchInput" placeholder="Cari nama, nomor, jabatan..." oninput="renderMembers()" />
+          <select id="statusFilter" onchange="renderMembers()">
+            <option value="all">Semua Status</option>
+            <option value="aktif">Aktif</option>
+            <option value="nonaktif">Nonaktif</option>
+          </select>
+        </div>
+      </div>
+      <div style="font-size:0.8rem; color:var(--muted);" id="memberCount">Memuat data anggota...</div>
+    </div>
+
+    <div id="memberList"></div>
+  </div>
+</div>
+
+<!-- MODAL FORM ANGGOTA -->
+<div id="memberModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modalTitle" style="margin:0;">Tambah Anggota</h2>
+      <button class="close-btn" onclick="closeMemberModal()">&times;</button>
+    </div>
+    <form id="memberForm" onsubmit="saveMember(event)">
+      <input type="hidden" id="memberId" />
+      <input type="hidden" id="existingPhotoPath" />
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Nomor Anggota *</label>
+          <input type="text" id="member_number" required placeholder="NMC-001" />
+        </div>
+        <div class="form-group">
+          <label>Jenis Kelamin</label>
+          <select id="gender">
+            <option value="Laki-laki">Laki-laki</option>
+            <option value="Perempuan">Perempuan</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Nama Lengkap *</label>
+        <input type="text" id="full_name" required placeholder="Nama lengkap anggota" />
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Organisasi</label>
+          <input type="text" id="organization" placeholder="NUSA MEDIA CENTER" value="NUSA MEDIA CENTER" />
+        </div>
+        <div class="form-group">
+          <label>Periode</label>
+          <input type="text" id="term" placeholder="2026/2027" />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Jabatan</label>
+          <input type="text" id="position" placeholder="Ketua / Anggota" />
+        </div>
+        <div class="form-group">
+          <label>Divisi</label>
+          <input type="text" id="division" placeholder="Media / Publikasi" />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Status</label>
+          <select id="status">
+            <option value="aktif">Aktif</option>
+            <option value="nonaktif">Nonaktif</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Token QR</label>
+          <input type="text" id="qr_token" placeholder="Otomatis jika kosong" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Foto Anggota (Otomatis dikompres sebelum unggah)</label>
+        <input type="file" id="photoFile" accept="image/jpeg,image/png,image/webp" />
+      </div>
+
+      <button type="submit" class="btn btn-primary" id="btnSaveMember">Simpan Data Anggota</button>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL CETAK KARTU FISIK (DEPAN LOGO NMC + BELAKANG QR) -->
+<div id="printCardModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 style="margin:0;">Cetak Kartu (Depan & Belakang)</h2>
+      <button class="close-btn" onclick="closePrintCardModal()">&times;</button>
+    </div>
+    <p class="sub print-hide" style="margin-bottom:8px;">
+      Kartu cetak tanpa biodata: <b>Sisi Depan</b> logo NMC &amp; identitas media, <b>Sisi Belakang</b> QR Code menuju kartu anggota digital.
+    </p>
+
+    <div class="print-sheet">
+      <!-- SISI DEPAN -->
+      <div class="physical-card card-front">
+        <div class="front-upper">
+          <div class="front-top-bar">
+            <div class="front-kicker">NUSA MEDIA CENTER<br/>OFFICIAL ID</div>
+            <div class="front-crest">NMC</div>
+          </div>
+
+          <div class="front-punch"></div>
+
+          <div class="front-center-logo">
+            <div class="nmc-badge-title">NMC</div>
+            <div class="nmc-badge-org">NUSA MEDIA CENTER</div>
+          </div>
+
+          <div class="front-gold-wave"></div>
+        </div>
+
+        <div class="front-pattern-strip"></div>
+        <div class="front-media-footer">MEDIA</div>
+      </div>
+
+      <!-- SISI BELAKANG (HANYA QR) -->
+      <div class="physical-card card-back">
+        <div class="back-top-tag">NUSA MEDIA CENTER</div>
+        <div class="back-qr-frame" id="backQrBox"></div>
+        <div class="back-bottom-bar">SCAN QR UNTUK KARTU ANGGOTA</div>
+      </div>
+    </div>
+
+    <div class="print-hide" style="display:flex; gap:8px;">
+      <button class="btn btn-primary" onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
+      <button class="btn btn-outline" onclick="closePrintCardModal()">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PRATINJAU KARTU DIGITAL (ISI DATA DATABASE) -->
+<div id="digitalCardModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 style="margin:0;">Preview Kartu Digital (Hasil Scan QR)</h2>
+      <button class="close-btn" onclick="document.getElementById('digitalCardModal').style.display='none'">&times;</button>
+    </div>
+    <div id="modalDigitalCardSlot"></div>
+    <div id="qrPayloadInfo" style="font-size:0.75rem; color:var(--muted); word-break:break-all; margin-bottom:12px;"></div>
+    <button class="btn btn-outline" style="width:100%;" onclick="document.getElementById('digitalCardModal').style.display='none'">Tutup</button>
+  </div>
+</div>
+
+<script>
+  // Isi Project URL & Publishable Key Supabase Anda pada dua baris di bawah ini:
+  const DEFAULT_SB_URL = 'https://hojcbbidlswmlbkzasao.supabase.co';
+  const DEFAULT_SB_KEY = 'sb_publishable_RD4_9PNjxv2BbdnaTmMsig_OHvluyS2';
+
+  let sb = null;
+  let allMembers = [];
+  let photoUrlCache = {};
+
+  function getActiveConfig() {
+    const savedUrl = (localStorage.getItem('nmc_sb_url') || '').trim();
+    const savedKey = (localStorage.getItem('nmc_sb_key') || '').trim();
+    const url = savedUrl || (DEFAULT_SB_URL.startsWith('http') && !DEFAULT_SB_URL.includes('PROJECT_REF_ANDA') ? DEFAULT_SB_URL.trim() : '');
+    const key = savedKey || (DEFAULT_SB_KEY && DEFAULT_SB_KEY !== 'PUBLISHABLE_KEY_ANDA' && !DEFAULT_SB_KEY.startsWith('GANTI_DENGAN_') ? DEFAULT_SB_KEY.trim() : '');
+    return { url, key };
+  }
+
+  function showAlert(msg, type = 'error') {
+    const el = document.getElementById('globalAlert');
+    el.textContent = msg;
+    el.className = 'alert ' + (type === 'success' ? 'alert-success' : 'alert-error');
+    el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, 5000);
+  }
+
+  function showView(viewId) {
+    ['qrScanCardView', 'setupView', 'loginView', 'dashboardView'].forEach(id => {
+      document.getElementById(id).classList.toggle('hidden', id !== viewId);
+    });
+  }
+
+  function getQrTargetValue(m) {
+    const token = (m.qr_token || m.member_number || m.id || 'NMC').toString().trim().toLowerCase();
+    if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+      const baseUrl = `${window.location.origin}${window.location.pathname}`;
+      return `${baseUrl}?token=${encodeURIComponent(token)}`;
+    }
+    return token;
+  }
+
+  function buildDigitalCardHtml(m, imgUrl) {
+    const initials = (m.full_name || '?').substring(0, 2).toUpperCase();
+    const roleText = [m.position, m.division].filter(Boolean).join(' • ') || '-';
+    return `
+      <div class="digital-member-card">
+        <div class="dm-header">
+          <span>${(m.organization || 'NUSA MEDIA CENTER').toUpperCase()}</span>
+          <span>${m.term || '2026/2027'}</span>
+        </div>
+        <div class="dm-body">
+          ${imgUrl
+            ? `<img src="${imgUrl}" class="dm-photo" alt="${m.full_name}" />`
+            : `<div class="dm-photo">${initials}</div>`}
+          <div>
+            <div class="dm-name">${(m.full_name || '-').toUpperCase()}</div>
+            <div class="dm-row"><b>No. Anggota:</b> ${m.member_number || '-'}</div>
+            <div class="dm-row"><b>Jabatan:</b> ${roleText}</div>
+            <div class="dm-row"><b>Status:</b> ${(m.status || 'aktif').toUpperCase()}</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function clearTokenParam() {
+    window.location.href = window.location.pathname;
+  }
+
+  function openConfigModal() {
+    const { url, key } = getActiveConfig();
+    document.getElementById('inputUrl').value = url;
+    document.getElementById('inputKey').value = key;
+    document.getElementById('btnLogout').classList.add('hidden');
+    showView('setupView');
+  }
+
+  function saveConfig() {
+    const url = document.getElementById('inputUrl').value.trim();
+    const key = document.getElementById('inputKey').value.trim();
+    if (!url || !key) {
+      showAlert('Project URL dan Publishable Key wajib diisi.');
+      return;
+    }
+    localStorage.setItem('nmc_sb_url', url);
+    localStorage.setItem('nmc_sb_key', key);
+    initApp();
+  }
+
+  async function initApp() {
+    const { url, key } = getActiveConfig();
+
+    if (!url || !key) {
+      showView('setupView');
+      return;
+    }
+
+    try {
+      sb = window.supabase.createClient(url, key);
+
+      const params = new URLSearchParams(window.location.search);
+      const hasTokenParam = params.has('token');
+      const rawToken = params.get('token') || '';
+
+      if (hasTokenParam) {
+        document.getElementById('btnConfig').classList.add('hidden');
+        document.getElementById('btnLogout').classList.add('hidden');
+        showView('qrScanCardView');
+
+        const container = document.getElementById('scannedCardContainer');
+        let cleanToken = rawToken;
+        try {
+          cleanToken = decodeURIComponent(rawToken);
+        } catch (e) {}
+        cleanToken = cleanToken.trim().toLowerCase();
+
+        if (!cleanToken) {
+          container.innerHTML = '<div class="card" style="color:var(--danger);">Tautan QR terpotong (parameter <b>?token=</b> kosong). Pastikan alamat URL lengkap dibuka hingga akhir token.</div>';
+          return;
+        }
+
+        const isUuidToken = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(cleanToken);
+        if (!isUuidToken) {
+          container.innerHTML = `<div class="card" style="color:var(--danger);">Format token tidak valid atau terpotong: <b>${cleanToken}</b></div>`;
+          return;
+        }
+
+        container.innerHTML = '<div class="card" style="color:var(--muted);">Memverifikasi kartu anggota...</div>';
+
+        const { data, error } = await sb
+          .from('members')
+          .select('*')
+          .eq('qr_token', cleanToken)
+          .maybeSingle();
+
+        if (error) {
+          container.innerHTML = `<div class="card" style="color:var(--danger);">Gagal membaca data anggota: ${error.message}</div>`;
+          return;
+        }
+
+        if (!data) {
+          container.innerHTML = `<div class="card" style="color:var(--danger);">Data anggota untuk token <b>${cleanToken}</b> tidak ditemukan di basis data.</div>`;
+          return;
+        }
+
+        let signedUrl = null;
+        if (data.photo_path) {
+          const { data: sData } = await sb.storage.from('member-photos').createSignedUrl(data.photo_path, 3600);
+          signedUrl = sData?.signedUrl || null;
+        }
+        container.innerHTML = buildDigitalCardHtml(data, signedUrl);
+        return;
+      }
+
+      document.getElementById('btnConfig').classList.remove('hidden');
+      const { data: { session }, error } = await sb.auth.getSession();
+      if (error) throw error;
+
+      if (session) {
+        document.getElementById('btnLogout').classList.remove('hidden');
+        showView('dashboardView');
+        loadMembers();
+      } else {
+        document.getElementById('btnLogout').classList.add('hidden');
+        showView('loginView');
+      }
+    } catch (err) {
+      showAlert('Gagal menghubungkan ke Supabase: ' + err.message);
+      showView('setupView');
+    }
+  }
+
+  async function handleLogin(e) {
+    e.preventDefault();
+    const email = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    const btn = document.getElementById('btnLoginSubmit');
+    btn.disabled = true;
+    btn.textContent = 'Memproses...';
+
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    btn.disabled = false;
+    btn.textContent = 'Masuk ke Dashboard';
+
+    if (error) {
+      showAlert('Login gagal: ' + error.message);
+    } else {
+      showAlert('Login berhasil!', 'success');
+      initApp();
+    }
+  }
+
+  async function logout() {
+    await sb.auth.signOut();
+    initApp();
+  }
+
+  async function compressImageFile(file, maxWidth = 800, quality = 0.8) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Gagal membaca file gambar'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Format gambar tidak dapat diproses'));
+        img.onload = () => {
+          let width = img.width;
+          let height = img.height;
+          if (width > maxWidth) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          canvas.toBlob(
+            blob => {
+              if (!blob) {
+                reject(new Error('Gagal mengompres gambar'));
+                return;
+              }
+              resolve(new File([blob], 'foto.jpg', { type: 'image/jpeg' }));
+            },
+            'image/jpeg',
+            quality
+          );
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function loadMembers() {
+    const { data, error } = await sb
+      .from('members')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      showAlert('Gagal memuat data anggota (pastikan RLS policy tabel members sudah aktif): ' + error.message);
+      return;
+    }
+
+    allMembers = data || [];
+    for (const m of allMembers) {
+      if (m.photo_path && !photoUrlCache[m.photo_path]) {
+        const { data: signedData } = await sb.storage
+          .from('member-photos')
+          .createSignedUrl(m.photo_path, 3600);
+        if (signedData?.signedUrl) {
+          photoUrlCache[m.photo_path] = signedData.signedUrl;
+        }
+      }
+    }
+    renderMembers();
+  }
+
+  function renderMembers() {
+    const q = document.getElementById('searchInput').value.toLowerCase();
+    const filter = document.getElementById('statusFilter').value;
+
+    const filtered = allMembers.filter(m => {
+      const matchText =
+        (m.full_name || '').toLowerCase().includes(q) ||
+        (m.member_number || '').toLowerCase().includes(q) ||
+        (m.position || '').toLowerCase().includes(q) ||
+        (m.division || '').toLowerCase().includes(q);
+      const matchStatus = filter === 'all' || (m.status || '').toLowerCase() === filter;
+      return matchText && matchStatus;
+    });
+
+    document.getElementById('memberCount').textContent = `Menampilkan ${filtered.length} dari ${allMembers.length} anggota`;
+    const listEl = document.getElementById('memberList');
+    listEl.innerHTML = '';
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div class="card" style="text-align:center; color:var(--muted);">Belum ada data anggota yang sesuai.</div>';
+      return;
+    }
+
+    filtered.forEach(m => {
+      const imgUrl = m.photo_path ? photoUrlCache[m.photo_path] : null;
+      const initials = (m.full_name || '?').substring(0, 2).toUpperCase();
+      const statusLower = (m.status || 'aktif').toLowerCase();
+      const badgeClass = statusLower === 'aktif' ? 'badge-aktif' : 'badge-nonaktif';
+      const safeJson = JSON.stringify(m).replace(/'/g, "&#39;");
+
+      const item = document.createElement('div');
+      item.className = 'member-item';
+      item.innerHTML = `
+        ${imgUrl
+          ? `<img src="${imgUrl}" class="avatar" alt="${m.full_name}" />`
+          : `<div class="avatar">${initials}</div>`}
+        <div class="member-info">
+          <div class="member-name">${m.full_name || '-'}</div>
+          <div class="member-meta">
+            <b>${m.member_number || '-'}</b> • ${m.position || '-'} (${m.division || '-'})<br/>
+            ${m.organization || 'NUSA MEDIA CENTER'} ${m.term ? '• ' + m.term : ''}
+          </div>
+          <span class="badge ${badgeClass}">${m.status || 'aktif'}</span>
+          <div class="member-actions">
+            <button class="btn btn-sm btn-outline" onclick='editMember(${safeJson})'>Edit</button>
+            <button class="btn btn-sm btn-outline" onclick='openPrintCardModal(${safeJson})'>Cetak Kartu</button>
+            <button class="btn btn-sm btn-outline" onclick='openDigitalPreview(${safeJson})'>Kartu Digital</button>
+            <button class="btn btn-sm btn-outline" onclick="toggleStatus('${m.id}', '${statusLower}')">
+              ${statusLower === 'aktif' ? 'Nonaktifkan' : 'Aktifkan'}
+            </button>
+            <button class="btn btn-sm btn-danger" onclick='deleteMember(${safeJson})'>Hapus</button>
+          </div>
+        </div>
+      `;
+      listEl.appendChild(item);
+    });
+  }
+
+  function openMemberModal() {
+    document.getElementById('modalTitle').textContent = 'Tambah Anggota Baru';
+    document.getElementById('memberForm').reset();
+    document.getElementById('memberId').value = '';
+    document.getElementById('existingPhotoPath').value = '';
+    document.getElementById('organization').value = 'NUSA MEDIA CENTER';
+    document.getElementById('memberModal').style.display = 'flex';
+  }
+
+  function editMember(m) {
+    document.getElementById('modalTitle').textContent = 'Edit Data Anggota';
+    document.getElementById('memberId').value = m.id;
+    document.getElementById('existingPhotoPath').value = m.photo_path || '';
+    document.getElementById('member_number').value = m.member_number || '';
+    document.getElementById('full_name').value = m.full_name || '';
+    document.getElementById('gender').value = m.gender || 'Laki-laki';
+    document.getElementById('organization').value = m.organization || 'NUSA MEDIA CENTER';
+    document.getElementById('position').value = m.position || '';
+    document.getElementById('division').value = m.division || '';
+    document.getElementById('term').value = m.term || '';
+    document.getElementById('status').value = (m.status || 'aktif').toLowerCase();
+    document.getElementById('qr_token').value = m.qr_token || '';
+    document.getElementById('photoFile').value = '';
+    document.getElementById('memberModal').style.display = 'flex';
+  }
+
+  function closeMemberModal() {
+    document.getElementById('memberModal').style.display = 'none';
+  }
+
+  async function saveMember(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btnSaveMember') || e.target.querySelector('button[type="submit"]');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+    }
+
+    try {
+      const id = document.getElementById('memberId').value;
+      const oldPhotoPath = document.getElementById('existingPhotoPath').value;
+      let photoPath = oldPhotoPath;
+      const fileInput = document.getElementById('photoFile');
+
+      if (fileInput.files && fileInput.files[0]) {
+        const compressedFile = await compressImageFile(fileInput.files[0], 800, 0.8);
+        const fileName = `foto/${Date.now()}_${Math.random().toString(36).substring(2, 8)}.jpg`;
+
+        const { error: uploadError } = await sb.storage
+          .from('member-photos')
+          .upload(fileName, compressedFile, { contentType: 'image/jpeg', upsert: true });
+
+        if (uploadError) throw uploadError;
+        photoPath = fileName;
+        delete photoUrlCache[photoPath];
+
+        if (oldPhotoPath && oldPhotoPath !== photoPath) {
+          await sb.storage.from('member-photos').remove([oldPhotoPath]);
+          delete photoUrlCache[oldPhotoPath];
+        }
+      }
+
+      const tokenInput = document.getElementById('qr_token').value.trim().toLowerCase();
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tokenInput);
+
+      if (tokenInput && !isUuid) {
+        showAlert('Format Token QR harus berupa UUID valid atau dikosongkan agar dibuat otomatis.');
+        return;
+      }
+
+      const autoUuid = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+        ? crypto.randomUUID()
+        : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c =>
+            (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4)).toString(16)
+          );
+
+      const qrToken = (tokenInput || autoUuid).toLowerCase();
+      document.getElementById('qr_token').value = qrToken;
+
+      const payload = {
+        member_number: document.getElementById('member_number').value.trim(),
+        full_name: document.getElementById('full_name').value.trim(),
+        gender: document.getElementById('gender').value,
+        organization: document.getElementById('organization').value.trim(),
+        position: document.getElementById('position').value.trim(),
+        division: document.getElementById('division').value.trim(),
+        term: document.getElementById('term').value.trim(),
+        status: document.getElementById('status').value,
+        qr_token: qrToken,
+        photo_path: photoPath || null
+      };
+
+      if (id) {
+        const { error } = await sb.from('members').update(payload).eq('id', id);
+        if (error) throw error;
+        showAlert('Data anggota berhasil diperbarui!', 'success');
+      } else {
+        const { error } = await sb.from('members').insert([payload]);
+        if (error) throw error;
+        showAlert('Anggota baru berhasil ditambahkan!', 'success');
+      }
+
+      closeMemberModal();
+      loadMembers();
+    } catch (err) {
+      showAlert('Gagal menyimpan: ' + err.message);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Simpan Data Anggota';
+      }
+    }
+  }
+
+  async function toggleStatus(id, currentStatus) {
+    const nextStatus = currentStatus === 'aktif' ? 'nonaktif' : 'aktif';
+    const { error } = await sb.from('members').update({ status: nextStatus }).eq('id', id);
+    if (error) {
+      showAlert('Gagal mengubah status: ' + error.message);
+    } else {
+      showAlert(`Status diubah menjadi ${nextStatus}.`, 'success');
+      loadMembers();
+    }
+  }
+
+  async function deleteMember(m) {
+    const yakin = confirm(`Hapus permanen anggota "${m.full_name}" (${m.member_number || '-'})?`);
+    if (!yakin) return;
+
+    try {
+      const { error } = await sb.from('members').delete().eq('id', m.id);
+      if (error) throw error;
+
+      if (m.photo_path) {
+        await sb.storage.from('member-photos').remove([m.photo_path]);
+        delete photoUrlCache[m.photo_path];
+      }
+
+      showAlert(`Anggota "${m.full_name}" berhasil dihapus.`, 'success');
+      loadMembers();
+    } catch (err) {
+      showAlert('Gagal menghapus anggota (pastikan RLS policy DELETE aktif): ' + err.message);
+    }
+  }
+
+  function openPrintCardModal(m) {
+    const backQrBox = document.getElementById('backQrBox');
+    backQrBox.innerHTML = '';
+    const targetPayload = getQrTargetValue(m);
+
+    new QRCode(backQrBox, {
+      text: targetPayload,
+      width: 148,
+      height: 148,
+      correctLevel: QRCode.CorrectLevel.M
+    });
+
+    document.getElementById('printCardModal').style.display = 'flex';
+  }
+
+  function closePrintCardModal() {
+    document.getElementById('printCardModal').style.display = 'none';
+  }
+
+  function openDigitalPreview(m) {
+    const imgUrl = m.photo_path ? photoUrlCache[m.photo_path] : null;
+    document.getElementById('modalDigitalCardSlot').innerHTML = buildDigitalCardHtml(m, imgUrl);
+    document.getElementById('qrPayloadInfo').textContent = `Isi QR: ${getQrTargetValue(m)}`;
+    document.getElementById('digitalCardModal').style.display = 'flex';
+  }
+
+  initApp();
+</script>
+</body>
+</html>
