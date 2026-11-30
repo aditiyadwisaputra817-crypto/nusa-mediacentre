@@ -3,10 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NUSA MEDIA CENTER — Kartu Anggota Digital & Jadwal Konten</title>
+  <title>NUSA MEDIA CENTER — Kartu Anggota, Jadwal & Absensi QR</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
     :root {
       --primary: #3b0d63;
@@ -101,26 +102,27 @@
     .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
     .alert-success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
 
-    /* Tab Navigasi Dashboard Admin */
+    /* Tab Navigasi Dashboard Admin (3 Tab) */
     .admin-tabs {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
       background: #e2e8f0;
       padding: 5px;
       border-radius: 12px;
       margin-bottom: 14px;
     }
     .tab-btn {
-      padding: 10px 12px;
+      padding: 10px 8px;
       border: none;
       border-radius: 9px;
-      font-size: 0.86rem;
+      font-size: 0.82rem;
       font-weight: 700;
       cursor: pointer;
       background: transparent;
       color: #475569;
       transition: 0.15s;
+      text-align: center;
     }
     .tab-btn.active {
       background: #ffffff;
@@ -130,7 +132,7 @@
 
     .toolbar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
     .toolbar-row { display: flex; gap: 8px; flex-wrap: wrap; }
-    .toolbar-row input { flex: 1; min-width: 180px; }
+    .toolbar-row input { flex: 1; min-width: 170px; }
     .toolbar-row select { width: 145px; }
     .data-tools-row { display: flex; gap: 8px; flex-wrap: wrap; }
     .data-tools-row .btn { flex: 1; min-width: 120px; }
@@ -173,6 +175,56 @@
     .badge-aktif { background: #dcfce7; color: #166534; }
     .badge-nonaktif { background: #fee2e2; color: #991b1b; }
     .member-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+    /* Scanner & Absensi */
+    .scanner-box {
+      width: 100%;
+      max-width: 420px;
+      margin: 12px auto;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid var(--purple-mid);
+      background: #0f172a;
+      min-height: 60px;
+    }
+    .scan-result-banner {
+      padding: 12px 14px;
+      border-radius: 10px;
+      margin-top: 10px;
+      font-size: 0.85rem;
+      line-height: 1.45;
+      display: none;
+    }
+    .scan-ok { background: #dcfce7; color: #14532d; border: 1px solid #86efac; }
+    .scan-warn { background: #fef3c7; color: #78350f; border: 1px solid #fde68a; }
+    .scan-err { background: #fee2e2; color: #7f1d1d; border: 1px solid #fca5a5; }
+
+    .attendance-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 13px 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 9px;
+    }
+    .att-times {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .time-chip {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 99px;
+    }
+    .chip-in { background: #dcfce7; color: #166534; }
+    .chip-out { background: #dbeafe; color: #1e40af; }
+    .chip-pending { background: #fef3c7; color: #92400e; }
 
     /* Kartu Jadwal Konten */
     .schedule-item {
@@ -274,7 +326,7 @@
     }
     .import-preview th { background: #f1f5f9; font-weight: 700; position: sticky; top: 0; }
 
-    /* Kartu Fisik Cetak: Depan Logo NMC & Belakang QR */
+    /* Kartu Fisik Cetak */
     .print-sheet {
       display: flex;
       flex-direction: column;
@@ -510,11 +562,23 @@
       color: #475569;
     }
 
+    .today-att-box {
+      max-width: 380px;
+      margin: 10px auto 0;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #faf5ff;
+      border: 1px solid #e9d5ff;
+      font-size: 0.78rem;
+      color: #3b0764;
+      line-height: 1.45;
+    }
+
     .hidden { display: none !important; }
 
     @media print {
       body { background: #fff; padding: 0; }
-      header, .container, #memberModal, #scheduleModal, #digitalCardModal, #importModal, #printCardModal .modal-header, .print-hide {
+      header, .container, #memberModal, #scheduleModal, #manualAttModal, #digitalCardModal, #importModal, #printCardModal .modal-header, .print-hide {
         display: none !important;
       }
       #printCardModal {
@@ -566,6 +630,7 @@
       <p class="sub">Data keanggotaan terverifikasi dari basis data <b>NUSA MEDIA CENTER</b>.</p>
       <div id="scannedCardContainer"></div>
       <div class="official-card-note">✓ Kartu Digital Resmi • NUSA MEDIA CENTER</div>
+      <div id="memberTodayAttendanceBox" class="today-att-box hidden"></div>
     </div>
 
     <!-- JADWAL KONTEN READ-ONLY DI BAWAH KARTU DIGITAL ANGGOTA -->
@@ -635,11 +700,12 @@
     </form>
   </div>
 
-  <!-- VIEW 3: DASHBOARD ADMIN (TAB ANGGOTA & TAB JADWAL KONTEN) -->
+  <!-- VIEW 3: DASHBOARD ADMIN (TAB ANGGOTA, ABSENSI QR, JADWAL KONTEN) -->
   <div id="dashboardView" class="hidden">
     <div class="admin-tabs">
-      <button type="button" id="tabBtnMembers" class="tab-btn active" onclick="switchAdminTab('members')">👥 Data Anggota</button>
-      <button type="button" id="tabBtnSchedules" class="tab-btn" onclick="switchAdminTab('schedules')">📅 Jadwal Konten</button>
+      <button type="button" id="tabBtnMembers" class="tab-btn active" onclick="switchAdminTab('members')">👥 Anggota</button>
+      <button type="button" id="tabBtnAttendance" class="tab-btn" onclick="switchAdminTab('attendance')">📷 Absensi QR</button>
+      <button type="button" id="tabBtnSchedules" class="tab-btn" onclick="switchAdminTab('schedules')">📅 Jadwal</button>
     </div>
 
     <!-- PANEL TAB 1: ANGGOTA -->
@@ -669,7 +735,56 @@
       <div id="memberList"></div>
     </div>
 
-    <!-- PANEL TAB 2: KELOLA JADWAL KONTEN (KHUSUS ADMIN) -->
+    <!-- PANEL TAB 2: SCANNER ABSENSI QR (DATANG & PULANG) -->
+    <div id="adminAttendancePanel" class="hidden">
+      <div class="card" style="padding:16px;">
+        <h2 style="margin-bottom:4px;">📷 Scanner Absensi Datang & Pulang</h2>
+        <p class="sub" style="margin-bottom:12px;">Arahkan kamera ke QR Code pada kartu fisik atau kartu digital anggota.</p>
+
+        <div class="grid-2">
+          <div class="form-group" style="margin-bottom:10px;">
+            <label>Mode Pemindaian</label>
+            <select id="scanModeSelect">
+              <option value="auto">Otomatis (Datang → Pulang)</option>
+              <option value="in">Khusus Absen Datang</option>
+              <option value="out">Khusus Absen Pulang</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:10px;">
+            <label>Kegiatan / Sesi</label>
+            <input type="text" id="scanActivityInput" value="Piket / Kegiatan Harian" placeholder="Contoh: Rapat Rutin / Liputan" />
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" id="btnStartScanner" class="btn btn-primary" style="flex:2;" onclick="startQrScanner()">▶️ Mulai Kamera Scanner</button>
+          <button type="button" id="btnStopScanner" class="btn btn-danger hidden" style="flex:1;" onclick="stopQrScanner()">⏹️ Hentikan Kamera</button>
+          <button type="button" class="btn btn-outline" style="flex:1;" onclick="openManualAttendanceModal()">✍️ Catat Manual</button>
+        </div>
+
+        <div id="qrReaderBox" class="scanner-box hidden"></div>
+        <div id="scanFeedbackBanner" class="scan-result-banner"></div>
+      </div>
+
+      <!-- REKAP ABSENSI HARIAN -->
+      <div class="card" style="padding:14px;">
+        <div class="toolbar" style="margin-bottom:8px;">
+          <div class="toolbar-row">
+            <input type="date" id="attendanceDateFilter" onchange="loadAttendances()" />
+            <input type="text" id="attendanceSearchInput" placeholder="Cari nama / nomor anggota..." oninput="renderAttendances()" />
+          </div>
+          <div class="data-tools-row">
+            <button type="button" class="btn btn-sm btn-excel" onclick="exportAttendancesExcel()">📥 Ekspor Rekap Absensi (.xlsx)</button>
+            <button type="button" class="btn btn-sm btn-outline" onclick="loadAttendances()">🔄 Segarkan Data</button>
+          </div>
+        </div>
+        <div style="font-size:0.8rem; color:var(--muted);" id="attendanceSummaryText">Memuat rekap absensi...</div>
+      </div>
+
+      <div id="attendanceList"></div>
+    </div>
+
+    <!-- PANEL TAB 3: KELOLA JADWAL KONTEN (KHUSUS ADMIN) -->
     <div id="adminSchedulesPanel" class="hidden">
       <div class="card" style="padding:14px;">
         <div class="toolbar">
@@ -694,6 +809,35 @@
 
       <div id="adminScheduleList"></div>
     </div>
+  </div>
+</div>
+
+<!-- MODAL ABSENSI MANUAL (JIKA LUPA BAWA KARTU) -->
+<div id="manualAttModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 style="margin:0;">Catat Absensi Manual</h2>
+      <button class="close-btn" onclick="closeManualAttendanceModal()">&times;</button>
+    </div>
+    <form onsubmit="submitManualAttendance(event)">
+      <div class="form-group">
+        <label>Pilih Anggota *</label>
+        <select id="manualMemberSelect" required></select>
+      </div>
+      <div class="form-group">
+        <label>Jenis Absensi *</label>
+        <select id="manualScanType">
+          <option value="auto">Otomatis (Datang → Pulang)</option>
+          <option value="in">Absen Datang</option>
+          <option value="out">Absen Pulang</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Kegiatan / Keterangan</label>
+        <input type="text" id="manualActivityInput" placeholder="Piket / Kegiatan Harian" />
+      </div>
+      <button type="submit" class="btn btn-primary" id="btnSubmitManualAtt">Simpan Absensi</button>
+    </form>
   </div>
 </div>
 
@@ -872,7 +1016,7 @@
   </div>
 </div>
 
-<!-- MODAL CETAK KARTU FISIK (DEPAN LOGO NMC + BELAKANG QR) -->
+<!-- MODAL CETAK KARTU FISIK -->
 <div id="printCardModal" class="modal-backdrop">
   <div class="modal">
     <div class="modal-header">
@@ -880,11 +1024,10 @@
       <button class="close-btn" onclick="closePrintCardModal()">&times;</button>
     </div>
     <p class="sub print-hide" style="margin-bottom:8px;">
-      Kartu cetak tanpa biodata: <b>Sisi Depan</b> logo NMC &amp; identitas media, <b>Sisi Belakang</b> QR Code menuju kartu anggota digital.
+      Kartu cetak tanpa biodata: <b>Sisi Depan</b> logo NMC &amp; identitas media, <b>Sisi Belakang</b> QR Code menuju kartu anggota digital &amp; absensi.
     </p>
 
     <div class="print-sheet">
-      <!-- SISI DEPAN -->
       <div class="physical-card card-front">
         <div class="front-upper">
           <div class="front-top-bar">
@@ -906,11 +1049,10 @@
         <div class="front-media-footer">MEDIA</div>
       </div>
 
-      <!-- SISI BELAKANG (HANYA QR) -->
       <div class="physical-card card-back">
         <div class="back-top-tag">NUSA MEDIA CENTER</div>
         <div class="back-qr-frame" id="backQrBox"></div>
-        <div class="back-bottom-bar">SCAN QR UNTUK KARTU ANGGOTA</div>
+        <div class="back-bottom-bar">SCAN QR UNTUK KARTU &amp; ABSENSI</div>
       </div>
     </div>
 
@@ -921,7 +1063,7 @@
   </div>
 </div>
 
-<!-- MODAL PRATINJAU KARTU DIGITAL (ISI DATA DATABASE) -->
+<!-- MODAL PRATINJAU KARTU DIGITAL -->
 <div id="digitalCardModal" class="modal-backdrop">
   <div class="modal">
     <div class="modal-header">
@@ -942,8 +1084,12 @@
   let sb = null;
   let allMembers = [];
   let allSchedules = [];
+  let dailyAttendances = [];
   let photoUrlCache = {};
   let parsedImportRows = [];
+  let html5QrInstance = null;
+  let isScannerRunning = false;
+  let lastScanLock = { token: '', time: 0 };
 
   function generateUuidV4() {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -966,6 +1112,12 @@
       .replace(/"/g, '&quot;');
   }
 
+  function getLocalDateIso() {
+    const now = new Date();
+    const offsetMs = now.getTimezoneOffset() * 60000;
+    return new Date(now.getTime() - offsetMs).toISOString().slice(0, 10);
+  }
+
   function formatIndoDate(dateStr) {
     if (!dateStr) return '-';
     const parts = String(dateStr).split('-');
@@ -974,6 +1126,38 @@
     const d = parseInt(parts[2], 10);
     const m = months[parseInt(parts[1], 10) - 1] || parts[1];
     return `${d} ${m} ${parts[0]}`;
+  }
+
+  function formatClockWib(isoStr) {
+    if (!isoStr) return '-';
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return '-';
+    return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  function calcDurationText(inIso, outIso) {
+    if (!inIso || !outIso) return '-';
+    const diffMs = new Date(outIso) - new Date(inIso);
+    if (isNaN(diffMs) || diffMs <= 0) return '-';
+    const totalMins = Math.floor(diffMs / 60000);
+    const hrs = Math.floor(totalMins / 60);
+    const mins = totalMins % 60;
+    return hrs > 0 ? `${hrs} jam ${mins} mnt` : `${mins} menit`;
+  }
+
+  function playScanBeep(success = true) {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = success ? 'sine' : 'sawtooth';
+      osc.frequency.setValueAtTime(success ? 880 : 240, ctx.currentTime);
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + (success ? 0.14 : 0.3));
+    } catch (e) {}
   }
 
   function getActiveConfig() {
@@ -1036,6 +1220,7 @@
   }
 
   function openConfigModal() {
+    stopQrScanner();
     const { url, key } = getActiveConfig();
     document.getElementById('inputUrl').value = url;
     document.getElementById('inputKey').value = key;
@@ -1121,6 +1306,9 @@
         }
         container.innerHTML = buildDigitalCardHtml(data, signedUrl);
 
+        // Cek status absensi anggota hari ini (read-only)
+        await loadMemberTodayAttendance(data.id);
+
         // Muat jadwal konten read-only di bawah kartu digital anggota
         await loadSchedules(true);
         renderPublicSchedules('qrPublicScheduleList');
@@ -1142,9 +1330,11 @@
       if (session) {
         document.getElementById('btnLogout').classList.remove('hidden');
         document.getElementById('btnPublicSchedule').classList.add('hidden');
+        document.getElementById('attendanceDateFilter').value = getLocalDateIso();
         showView('dashboardView');
-        loadMembers();
+        await loadMembers();
         loadSchedules(false);
+        loadAttendances();
       } else {
         document.getElementById('btnLogout').classList.add('hidden');
         document.getElementById('btnPublicSchedule').classList.remove('hidden');
@@ -1154,6 +1344,32 @@
       showAlert('Gagal menghubungkan ke Supabase: ' + err.message);
       showView('setupView');
     }
+  }
+
+  async function loadMemberTodayAttendance(memberId) {
+    const box = document.getElementById('memberTodayAttendanceBox');
+    if (!box) return;
+    const today = getLocalDateIso();
+    const { data, error } = await sb
+      .from('attendances')
+      .select('*')
+      .eq('member_id', memberId)
+      .eq('attendance_date', today)
+      .maybeSingle();
+
+    if (error || !data) {
+      box.classList.add('hidden');
+      return;
+    }
+
+    const inStr = data.check_in_at ? formatClockWib(data.check_in_at) : '-';
+    const outStr = data.check_out_at ? formatClockWib(data.check_out_at) : 'Belum absen pulang';
+    box.innerHTML = `
+      <b>📌 Presensi Hari Ini (${formatIndoDate(today)}):</b><br/>
+      Datang: <b>${inStr}</b> • Pulang: <b>${outStr}</b><br/>
+      <span style="color:#6b21a8;">Kegiatan: ${escapeHtml(data.activity || '-')}</span>
+    `;
+    box.classList.remove('hidden');
   }
 
   async function openPublicScheduleView() {
@@ -1175,12 +1391,23 @@
   }
 
   function switchAdminTab(tab) {
-    const isMembers = tab === 'members';
-    document.getElementById('tabBtnMembers').classList.toggle('active', isMembers);
-    document.getElementById('tabBtnSchedules').classList.toggle('active', !isMembers);
-    document.getElementById('adminMembersPanel').classList.toggle('hidden', !isMembers);
-    document.getElementById('adminSchedulesPanel').classList.toggle('hidden', isMembers);
-    if (!isMembers) {
+    if (tab !== 'attendance') {
+      stopQrScanner();
+    }
+    document.getElementById('tabBtnMembers').classList.toggle('active', tab === 'members');
+    document.getElementById('tabBtnAttendance').classList.toggle('active', tab === 'attendance');
+    document.getElementById('tabBtnSchedules').classList.toggle('active', tab === 'schedules');
+
+    document.getElementById('adminMembersPanel').classList.toggle('hidden', tab !== 'members');
+    document.getElementById('adminAttendancePanel').classList.toggle('hidden', tab !== 'attendance');
+    document.getElementById('adminSchedulesPanel').classList.toggle('hidden', tab !== 'schedules');
+
+    if (tab === 'attendance') {
+      if (!document.getElementById('attendanceDateFilter').value) {
+        document.getElementById('attendanceDateFilter').value = getLocalDateIso();
+      }
+      loadAttendances();
+    } else if (tab === 'schedules') {
       loadSchedules(false);
     }
   }
@@ -1206,8 +1433,346 @@
   }
 
   async function logout() {
+    stopQrScanner();
     await sb.auth.signOut();
     initApp();
+  }
+
+  /* ==================== FITUR ABSENSI KAMERA QR (DATANG & PULANG) ==================== */
+  function extractTokenFromQrText(decodedText) {
+    const raw = (decodedText || '').trim();
+    if (!raw) return '';
+    try {
+      if (raw.includes('token=')) {
+        const urlObj = new URL(raw);
+        const t = urlObj.searchParams.get('token');
+        if (t) return decodeURIComponent(t).trim().toLowerCase();
+      }
+    } catch (e) {
+      const match = raw.match(/[?&]token=([0-9a-f-]{36})/i);
+      if (match) return match[1].toLowerCase();
+    }
+    return raw.toLowerCase();
+  }
+
+  function showScanBanner(htmlMsg, variant = 'ok') {
+    const banner = document.getElementById('scanFeedbackBanner');
+    banner.innerHTML = htmlMsg;
+    banner.className = 'scan-result-banner ' + (variant === 'ok' ? 'scan-ok' : variant === 'warn' ? 'scan-warn' : 'scan-err');
+    banner.style.display = 'block';
+  }
+
+  async function startQrScanner() {
+    if (isScannerRunning) return;
+    if (typeof Html5Qrcode === 'undefined') {
+      showAlert('Pustaka kamera QR belum termuat. Periksa koneksi internet Anda lalu muat ulang halaman.');
+      return;
+    }
+
+    const readerBox = document.getElementById('qrReaderBox');
+    readerBox.classList.remove('hidden');
+
+    try {
+      html5QrInstance = new Html5Qrcode('qrReaderBox');
+      await html5QrInstance.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 230, height: 230 } },
+        async (decodedText) => {
+          const token = extractTokenFromQrText(decodedText);
+          const now = Date.now();
+          if (!token || (lastScanLock.token === token && now - lastScanLock.time < 3500)) {
+            return;
+          }
+          lastScanLock = { token, time: now };
+          await processAttendanceByToken(token);
+        },
+        () => {}
+      );
+      isScannerRunning = true;
+      document.getElementById('btnStartScanner').classList.add('hidden');
+      document.getElementById('btnStopScanner').classList.remove('hidden');
+    } catch (err) {
+      readerBox.classList.add('hidden');
+      showAlert('Tidak dapat mengakses kamera: ' + (err.message || err));
+    }
+  }
+
+  async function stopQrScanner() {
+    if (html5QrInstance && isScannerRunning) {
+      try {
+        await html5QrInstance.stop();
+        await html5QrInstance.clear();
+      } catch (e) {}
+    }
+    isScannerRunning = false;
+    document.getElementById('qrReaderBox').classList.add('hidden');
+    document.getElementById('btnStartScanner').classList.remove('hidden');
+    document.getElementById('btnStopScanner').classList.add('hidden');
+  }
+
+  async function processAttendanceByToken(token) {
+    if (!isValidUuid(token)) {
+      playScanBeep(false);
+      showScanBanner(`❌ QR Code tidak dikenali sebagai kartu anggota NMC (${escapeHtml(token)}).`, 'err');
+      return;
+    }
+
+    let member = allMembers.find(m => (m.qr_token || '').toLowerCase() === token);
+    if (!member) {
+      const { data } = await sb.from('members').select('*').eq('qr_token', token).maybeSingle();
+      member = data;
+    }
+
+    if (!member) {
+      playScanBeep(false);
+      showScanBanner('❌ Data anggota tidak ditemukan di basis data.', 'err');
+      return;
+    }
+
+    if ((member.status || '').toLowerCase() !== 'aktif') {
+      playScanBeep(false);
+      showScanBanner(`⛔ <b>${escapeHtml(member.full_name)}</b> (${escapeHtml(member.member_number)}) berstatus <b>NONAKTIF</b>. Absensi ditolak.`, 'err');
+      return;
+    }
+
+    const mode = document.getElementById('scanModeSelect').value;
+    const activity = document.getElementById('scanActivityInput').value.trim() || 'Piket / Kegiatan Harian';
+    await recordMemberAttendance(member, mode, activity);
+  }
+
+  async function recordMemberAttendance(member, mode = 'auto', activity = 'Piket / Kegiatan Harian') {
+    const today = getLocalDateIso();
+    const nowIso = new Date().toISOString();
+
+    try {
+      const { data: existing, error: fetchErr } = await sb
+        .from('attendances')
+        .select('*')
+        .eq('member_id', member.id)
+        .eq('attendance_date', today)
+        .maybeSingle();
+
+      if (fetchErr) throw fetchErr;
+
+      if (!existing) {
+        if (mode === 'out') {
+          playScanBeep(false);
+          showScanBanner(`⚠️ <b>${escapeHtml(member.full_name)}</b> belum melakukan <b>Absen Datang</b> hari ini.`, 'warn');
+          return;
+        }
+
+        const { error: insErr } = await sb.from('attendances').insert([{
+          member_id: member.id,
+          attendance_date: today,
+          check_in_at: nowIso,
+          activity: activity
+        }]);
+        if (insErr) throw insErr;
+
+        playScanBeep(true);
+        showScanBanner(
+          `✅ <b>ABSEN DATANG TERCATAT</b><br/>` +
+          `Nama: <b>${escapeHtml(member.full_name)}</b> (${escapeHtml(member.member_number || '-')})<br/>` +
+          `Jam Datang: <b>${formatClockWib(nowIso)}</b> • ${escapeHtml(activity)}`,
+          'ok'
+        );
+      } else {
+        if (mode === 'in') {
+          playScanBeep(false);
+          showScanBanner(
+            `ℹ️ <b>${escapeHtml(member.full_name)}</b> sudah tercatat <b>Absen Datang</b> pada pukul <b>${formatClockWib(existing.check_in_at)}</b>.`,
+            'warn'
+          );
+          return;
+        }
+
+        if (existing.check_out_at) {
+          playScanBeep(false);
+          showScanBanner(
+            `ℹ️ <b>${escapeHtml(member.full_name)}</b> sudah lengkap absen hari ini (Datang: <b>${formatClockWib(existing.check_in_at)}</b>, Pulang: <b>${formatClockWib(existing.check_out_at)}</b>).`,
+            'warn'
+          );
+          return;
+        }
+
+        const { error: updErr } = await sb
+          .from('attendances')
+          .update({ check_out_at: nowIso })
+          .eq('id', existing.id);
+        if (updErr) throw updErr;
+
+        playScanBeep(true);
+        showScanBanner(
+          `🏠 <b>ABSEN PULANG TERCATAT</b><br/>` +
+          `Nama: <b>${escapeHtml(member.full_name)}</b> (${escapeHtml(member.member_number || '-')})<br/>` +
+          `Datang: <b>${formatClockWib(existing.check_in_at)}</b> → Pulang: <b>${formatClockWib(nowIso)}</b>`,
+          'ok'
+        );
+      }
+
+      if (document.getElementById('attendanceDateFilter').value === today) {
+        loadAttendances();
+      }
+    } catch (err) {
+      playScanBeep(false);
+      showScanBanner('❌ Gagal menyimpan absensi: ' + escapeHtml(err.message), 'err');
+    }
+  }
+
+  function openManualAttendanceModal() {
+    const sel = document.getElementById('manualMemberSelect');
+    sel.innerHTML = '';
+    const activeList = allMembers.filter(m => (m.status || 'aktif').toLowerCase() === 'aktif');
+    if (activeList.length === 0) {
+      sel.innerHTML = '<option value="">Tidak ada anggota aktif</option>';
+    } else {
+      activeList.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.id;
+        opt.textContent = `${m.member_number || '-'} — ${m.full_name}`;
+        sel.appendChild(opt);
+      });
+    }
+    document.getElementById('manualActivityInput').value = document.getElementById('scanActivityInput').value || 'Piket / Kegiatan Harian';
+    document.getElementById('manualAttModal').style.display = 'flex';
+  }
+
+  function closeManualAttendanceModal() {
+    document.getElementById('manualAttModal').style.display = 'none';
+  }
+
+  async function submitManualAttendance(e) {
+    e.preventDefault();
+    const memberId = document.getElementById('manualMemberSelect').value;
+    const member = allMembers.find(m => m.id === memberId);
+    if (!member) {
+      showAlert('Pilih anggota terlebih dahulu.');
+      return;
+    }
+    const mode = document.getElementById('manualScanType').value;
+    const activity = document.getElementById('manualActivityInput').value.trim() || 'Piket / Kegiatan Harian';
+    closeManualAttendanceModal();
+    await recordMemberAttendance(member, mode, activity);
+  }
+
+  async function loadAttendances() {
+    const targetDate = document.getElementById('attendanceDateFilter').value || getLocalDateIso();
+    const { data, error } = await sb
+      .from('attendances')
+      .select('*, members(member_number, full_name, position, division)')
+      .eq('attendance_date', targetDate)
+      .order('check_in_at', { ascending: false });
+
+    if (error) {
+      showAlert('Gagal memuat rekap absensi: ' + error.message);
+      return;
+    }
+
+    dailyAttendances = data || [];
+    renderAttendances();
+  }
+
+  function renderAttendances() {
+    const q = (document.getElementById('attendanceSearchInput')?.value || '').toLowerCase();
+    const filtered = dailyAttendances.filter(row => {
+      const m = row.members || {};
+      return (
+        (m.full_name || '').toLowerCase().includes(q) ||
+        (m.member_number || '').toLowerCase().includes(q) ||
+        (row.activity || '').toLowerCase().includes(q)
+      );
+    });
+
+    const totalIn = filtered.length;
+    const totalOut = filtered.filter(r => Boolean(r.check_out_at)).length;
+    const dateLabel = formatIndoDate(document.getElementById('attendanceDateFilter').value);
+
+    document.getElementById('attendanceSummaryText').textContent =
+      `Tanggal ${dateLabel}: ${totalIn} hadir • ${totalOut} sudah pulang • ${totalIn - totalOut} belum pulang`;
+
+    const listEl = document.getElementById('attendanceList');
+    listEl.innerHTML = '';
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div class="card" style="text-align:center; color:var(--muted);">Belum ada data absensi pada tanggal ini.</div>';
+      return;
+    }
+
+    filtered.forEach(row => {
+      const m = row.members || {};
+      const inStr = formatClockWib(row.check_in_at);
+      const outStr = row.check_out_at ? formatClockWib(row.check_out_at) : null;
+      const durStr = calcDurationText(row.check_in_at, row.check_out_at);
+
+      const card = document.createElement('div');
+      card.className = 'attendance-item';
+      card.innerHTML = `
+        <div style="flex:1; min-width:0;">
+          <div class="member-name">${escapeHtml(m.full_name || 'Anggota Terhapus')}</div>
+          <div class="member-meta">
+            <b>${escapeHtml(m.member_number || '-')}</b> • ${escapeHtml(m.position || '-')} (${escapeHtml(m.division || '-')})<br/>
+            Kegiatan: ${escapeHtml(row.activity || '-')} ${outStr ? `• Durasi: <b>${durStr}</b>` : ''}
+          </div>
+          <div class="att-times">
+            <span class="time-chip chip-in">Masuk: ${inStr}</span>
+            ${outStr
+              ? `<span class="time-chip chip-out">Pulang: ${outStr}</span>`
+              : `<span class="time-chip chip-pending">Pulang: Belum</span>`}
+          </div>
+        </div>
+        <button type="button" class="btn btn-sm btn-danger" onclick="deleteAttendanceRow('${row.id}', '${escapeHtml(m.full_name || '')}')">Hapus</button>
+      `;
+      listEl.appendChild(card);
+    });
+  }
+
+  async function deleteAttendanceRow(id, name) {
+    if (!confirm(`Hapus catatan absensi untuk "${name}"?`)) return;
+    const { error } = await sb.from('attendances').delete().eq('id', id);
+    if (error) {
+      showAlert('Gagal menghapus absensi: ' + error.message);
+    } else {
+      showAlert('Catatan absensi dihapus.', 'success');
+      loadAttendances();
+    }
+  }
+
+  function exportAttendancesExcel() {
+    if (!dailyAttendances.length) {
+      showAlert('Tidak ada data absensi pada tanggal tersebut untuk diekspor.');
+      return;
+    }
+    if (typeof XLSX === 'undefined') {
+      showAlert('Pustaka Excel belum termuat.');
+      return;
+    }
+
+    const targetDate = document.getElementById('attendanceDateFilter').value || getLocalDateIso();
+    const rows = dailyAttendances.map((r, idx) => {
+      const m = r.members || {};
+      return {
+        No: idx + 1,
+        Tanggal: r.attendance_date,
+        No_Anggota: m.member_number || '-',
+        Nama_Lengkap: m.full_name || '-',
+        Jabatan: m.position || '-',
+        Divisi: m.division || '-',
+        Kegiatan: r.activity || '-',
+        Jam_Datang: formatClockWib(r.check_in_at),
+        Jam_Pulang: r.check_out_at ? formatClockWib(r.check_out_at) : 'Belum Pulang',
+        Durasi: calcDurationText(r.check_in_at, r.check_out_at)
+      };
+    });
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [
+      { wch: 5 }, { wch: 13 }, { wch: 15 }, { wch: 26 },
+      { wch: 16 }, { wch: 16 }, { wch: 24 }, { wch: 14 }, { wch: 14 }, { wch: 16 }
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Rekap Absensi');
+    XLSX.writeFile(wb, `absensi-nmc-${targetDate}.xlsx`);
+    showAlert(`Berhasil mengekspor ${rows.length} catatan absensi ke Excel.`, 'success');
   }
 
   /* ==================== FITUR JADWAL KONTEN (READ-ONLY ANGGOTA & CRUD ADMIN) ==================== */
@@ -1220,7 +1785,7 @@
 
     if (error) {
       const msg = error.message.includes('does not exist')
-        ? 'Tabel content_schedules belum dibuat di Supabase. Jalankan SQL pembuatan tabel terlebih dahulu.'
+        ? 'Tabel content_schedules belum dibuat di Supabase.'
         : 'Gagal memuat jadwal konten: ' + error.message;
       if (isReadOnlyView) {
         const target = document.getElementById('publicScheduleList') || document.getElementById('qrPublicScheduleList');
@@ -1346,7 +1911,7 @@
     document.getElementById('scheduleModalTitle').textContent = 'Tambah Jadwal Konten';
     document.getElementById('scheduleForm').reset();
     document.getElementById('scheduleId').value = '';
-    document.getElementById('sch_publish_date').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('sch_publish_date').value = getLocalDateIso();
     document.getElementById('scheduleModal').style.display = 'flex';
   }
 
@@ -1604,7 +2169,7 @@
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Anggota NMC');
 
-    const dateStamp = new Date().toISOString().slice(0, 10);
+    const dateStamp = getLocalDateIso();
     if (format === 'csv') {
       XLSX.writeFile(workbook, `anggota-nmc-${dateStamp}.csv`, { bookType: 'csv' });
       showAlert(`Berhasil mengekspor ${rows.length} data anggota ke CSV.`, 'success');
