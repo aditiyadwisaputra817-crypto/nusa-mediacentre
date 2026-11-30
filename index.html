@@ -6,6 +6,7 @@
   <title>NUSA MEDIA CENTER — Kartu Anggota Digital</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       --primary: #3b0d63;
@@ -83,6 +84,9 @@
     .btn-primary:hover { background: var(--primary-dark); }
     .btn-sm { padding: 7px 11px; font-size: 0.78rem; width: auto; }
     .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-outline:hover { background: #f8fafc; }
+    .btn-excel { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    .btn-excel:hover { background: #d1fae5; }
     .btn-danger { background: #fee2e2; color: var(--danger); border: 1px solid #fecaca; }
     .btn-white { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(234, 179, 8, 0.35); }
 
@@ -97,9 +101,11 @@
     .alert-success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
 
     .toolbar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
-    .toolbar-row { display: flex; gap: 8px; }
-    .toolbar-row input { flex: 1; }
+    .toolbar-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .toolbar-row input { flex: 1; min-width: 180px; }
     .toolbar-row select { width: 135px; }
+    .data-tools-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .data-tools-row .btn { flex: 1; min-width: 120px; }
 
     .member-item {
       display: flex;
@@ -163,6 +169,33 @@
     .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
     .close-btn { background: none; border: none; font-size: 1.4rem; cursor: pointer; color: var(--muted); }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .import-box {
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 14px;
+      font-size: 0.8rem;
+      color: #475569;
+      line-height: 1.5;
+    }
+    .import-preview {
+      max-height: 180px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 0.76rem;
+    }
+    .import-preview table { width: 100%; border-collapse: collapse; }
+    .import-preview th, .import-preview td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    .import-preview th { background: #f1f5f9; font-weight: 700; position: sticky; top: 0; }
 
     /* Kartu Fisik Cetak: Depan Logo NMC & Belakang QR */
     .print-sheet {
@@ -404,7 +437,7 @@
 
     @media print {
       body { background: #fff; padding: 0; }
-      header, .container, #memberModal, #digitalCardModal, #printCardModal .modal-header, .print-hide {
+      header, .container, #memberModal, #digitalCardModal, #importModal, #printCardModal .modal-header, .print-hide {
         display: none !important;
       }
       #printCardModal {
@@ -493,6 +526,13 @@
     <div class="card" style="padding:14px;">
       <div class="toolbar">
         <button class="btn btn-primary" onclick="openMemberModal()">+ Tambah Anggota Baru</button>
+
+        <div class="data-tools-row">
+          <button class="btn btn-sm btn-excel" onclick="exportMembers('xlsx')">📥 Ekspor Excel</button>
+          <button class="btn btn-sm btn-outline" onclick="exportMembers('csv')">📄 Ekspor CSV</button>
+          <button class="btn btn-sm btn-outline" onclick="openImportModal()">📤 Impor CSV/Excel</button>
+        </div>
+
         <div class="toolbar-row">
           <input type="text" id="searchInput" placeholder="Cari nama, nomor, jabatan..." oninput="renderMembers()" />
           <select id="statusFilter" onchange="renderMembers()">
@@ -506,6 +546,42 @@
     </div>
 
     <div id="memberList"></div>
+  </div>
+</div>
+
+<!-- MODAL IMPOR CSV / EXCEL -->
+<div id="importModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 style="margin:0;">Impor Data Anggota (CSV / Excel)</h2>
+      <button class="close-btn" onclick="closeImportModal()">&times;</button>
+    </div>
+
+    <div class="import-box">
+      <b>Panduan Singkat:</b><br/>
+      • Mendukung file <b>.xlsx</b>, <b>.xls</b>, maupun <b>.csv</b>.<br/>
+      • Kolom wajib: <b>member_number</b> (Nomor Anggota) dan <b>full_name</b> (Nama Lengkap).<br/>
+      • Kolom opsional: <i>gender, organization, position, division, term, status, qr_token</i>.<br/>
+      • Jika kolom <i>qr_token</i> kosong, sistem otomatis membuatkan UUID unik untuk setiap anggota.
+      <div style="margin-top:8px;">
+        <button type="button" class="btn btn-sm btn-excel" onclick="downloadImportTemplate()">⬇️ Unduh Template Excel (.xlsx)</button>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Pilih File CSV atau Excel</label>
+      <input type="file" id="importFileInput" accept=".csv,.xlsx,.xls" onchange="handleImportFileSelect(event)" />
+    </div>
+
+    <div id="importPreviewSection" class="hidden">
+      <div style="font-size:0.8rem; font-weight:700; margin-bottom:6px;" id="importSummaryText">0 baris siap diimpor</div>
+      <div class="import-preview" id="importPreviewTable"></div>
+    </div>
+
+    <div style="display:flex; gap:8px;">
+      <button type="button" class="btn btn-primary" id="btnConfirmImport" disabled onclick="executeImport()">Impor ke Database</button>
+      <button type="button" class="btn btn-outline" onclick="closeImportModal()">Batal</button>
+    </div>
   </div>
 </div>
 
@@ -655,6 +731,20 @@
   let sb = null;
   let allMembers = [];
   let photoUrlCache = {};
+  let parsedImportRows = [];
+
+  function generateUuidV4() {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID().toLowerCase();
+    }
+    return '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c =>
+      (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4)).toString(16)
+    ).toLowerCase();
+  }
+
+  function isValidUuid(str) {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test((str || '').trim());
+  }
 
   function getActiveConfig() {
     const savedUrl = (localStorage.getItem('nmc_sb_url') || '').trim();
@@ -669,7 +759,7 @@
     el.textContent = msg;
     el.className = 'alert ' + (type === 'success' ? 'alert-success' : 'alert-error');
     el.style.display = 'block';
-    setTimeout(() => { el.style.display = 'none'; }, 5000);
+    setTimeout(() => { el.style.display = 'none'; }, 5500);
   }
 
   function showView(viewId) {
@@ -768,8 +858,7 @@
           return;
         }
 
-        const isUuidToken = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(cleanToken);
-        if (!isUuidToken) {
+        if (!isValidUuid(cleanToken)) {
           container.innerHTML = `<div class="card" style="color:var(--danger);">Format token tidak valid atau terpotong: <b>${cleanToken}</b></div>`;
           return;
         }
@@ -907,11 +996,11 @@
     renderMembers();
   }
 
-  function renderMembers() {
+  function getFilteredMembers() {
     const q = document.getElementById('searchInput').value.toLowerCase();
     const filter = document.getElementById('statusFilter').value;
 
-    const filtered = allMembers.filter(m => {
+    return allMembers.filter(m => {
       const matchText =
         (m.full_name || '').toLowerCase().includes(q) ||
         (m.member_number || '').toLowerCase().includes(q) ||
@@ -920,6 +1009,10 @@
       const matchStatus = filter === 'all' || (m.status || '').toLowerCase() === filter;
       return matchText && matchStatus;
     });
+  }
+
+  function renderMembers() {
+    const filtered = getFilteredMembers();
 
     document.getElementById('memberCount').textContent = `Menampilkan ${filtered.length} dari ${allMembers.length} anggota`;
     const listEl = document.getElementById('memberList');
@@ -965,6 +1058,261 @@
     });
   }
 
+  /* ==================== FITUR EKSPOR & IMPOR EXCEL / CSV ==================== */
+  function exportMembers(format = 'xlsx') {
+    const dataToExport = getFilteredMembers();
+    if (!dataToExport.length) {
+      showAlert('Tidak ada data anggota untuk diekspor.');
+      return;
+    }
+
+    if (typeof XLSX === 'undefined') {
+      showAlert('Pustaka Excel/CSV belum termuat. Periksa koneksi internet Anda lalu muat ulang halaman.');
+      return;
+    }
+
+    const rows = dataToExport.map((m, idx) => ({
+      No: idx + 1,
+      member_number: m.member_number || '',
+      full_name: m.full_name || '',
+      gender: m.gender || '',
+      organization: m.organization || 'NUSA MEDIA CENTER',
+      position: m.position || '',
+      division: m.division || '',
+      term: m.term || '',
+      status: (m.status || 'aktif').toLowerCase(),
+      qr_token: m.qr_token || '',
+      link_kartu_digital: getQrTargetValue(m)
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+    worksheet['!cols'] = [
+      { wch: 5 },
+      { wch: 16 },
+      { wch: 28 },
+      { wch: 14 },
+      { wch: 22 },
+      { wch: 18 },
+      { wch: 18 },
+      { wch: 12 },
+      { wch: 10 },
+      { wch: 38 },
+      { wch: 65 }
+    ];
+
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Anggota NMC');
+
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    if (format === 'csv') {
+      XLSX.writeFile(workbook, `anggota-nmc-${dateStamp}.csv`, { bookType: 'csv' });
+      showAlert(`Berhasil mengekspor ${rows.length} data anggota ke CSV.`, 'success');
+    } else {
+      XLSX.writeFile(workbook, `anggota-nmc-${dateStamp}.xlsx`);
+      showAlert(`Berhasil mengekspor ${rows.length} data anggota ke Excel (.xlsx).`, 'success');
+    }
+  }
+
+  function downloadImportTemplate() {
+    if (typeof XLSX === 'undefined') {
+      showAlert('Pustaka Excel belum termuat. Periksa koneksi internet Anda.');
+      return;
+    }
+    const sampleRows = [
+      {
+        member_number: 'NMC-002',
+        full_name: 'BUDI SANTOSO',
+        gender: 'Laki-laki',
+        organization: 'NUSA MEDIA CENTER',
+        position: 'Anggota',
+        division: 'Media',
+        term: '2026/2027',
+        status: 'aktif',
+        qr_token: ''
+      },
+      {
+        member_number: 'NMC-003',
+        full_name: 'SITI RAHMAWATI',
+        gender: 'Perempuan',
+        organization: 'NUSA MEDIA CENTER',
+        position: 'Sekretaris',
+        division: 'Publikasi',
+        term: '2026/2027',
+        status: 'aktif',
+        qr_token: ''
+      }
+    ];
+    const ws = XLSX.utils.json_to_sheet(sampleRows);
+    ws['!cols'] = [
+      { wch: 16 }, { wch: 26 }, { wch: 14 }, { wch: 22 },
+      { wch: 16 }, { wch: 16 }, { wch: 12 }, { wch: 10 }, { wch: 38 }
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Template Impor');
+    XLSX.writeFile(wb, 'template-impor-anggota-nmc.xlsx');
+  }
+
+  function openImportModal() {
+    parsedImportRows = [];
+    document.getElementById('importFileInput').value = '';
+    document.getElementById('importPreviewSection').classList.add('hidden');
+    document.getElementById('importPreviewTable').innerHTML = '';
+    document.getElementById('btnConfirmImport').disabled = true;
+    document.getElementById('btnConfirmImport').textContent = 'Impor ke Database';
+    document.getElementById('importModal').style.display = 'flex';
+  }
+
+  function closeImportModal() {
+    document.getElementById('importModal').style.display = 'none';
+  }
+
+  function normalizeRowKeys(rawRow) {
+    const map = {};
+    Object.keys(rawRow).forEach(k => {
+      const cleanKey = k.toString().trim().toLowerCase().replace(/\s+/g, '_');
+      map[cleanKey] = rawRow[k];
+    });
+    return map;
+  }
+
+  function pickField(normRow, aliases) {
+    for (const alias of aliases) {
+      if (normRow[alias] !== undefined && normRow[alias] !== null && String(normRow[alias]).trim() !== '') {
+        return String(normRow[alias]).trim();
+      }
+    }
+    return '';
+  }
+
+  function handleImportFileSelect(event) {
+    const file = event.target.files && event.target.files[0];
+    parsedImportRows = [];
+    document.getElementById('btnConfirmImport').disabled = true;
+
+    if (!file) {
+      document.getElementById('importPreviewSection').classList.add('hidden');
+      return;
+    }
+
+    if (typeof XLSX === 'undefined') {
+      showAlert('Pustaka Excel/CSV belum termuat.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function (e) {
+      try {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rawJson = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+
+        const validPayloads = [];
+        let skippedCount = 0;
+
+        rawJson.forEach(raw => {
+          const r = normalizeRowKeys(raw);
+          const memberNumber = pickField(r, ['member_number', 'nomor_anggota', 'no_anggota', 'no._anggota', 'no']);
+          const fullName = pickField(r, ['full_name', 'nama_lengkap', 'nama']);
+
+          if (!memberNumber || !fullName) {
+            skippedCount++;
+            return;
+          }
+
+          const rawGender = pickField(r, ['gender', 'jenis_kelamin', 'jk']).toLowerCase();
+          const gender = (rawGender.startsWith('p') || rawGender === 'wanita') ? 'Perempuan' : 'Laki-laki';
+
+          const rawStatus = pickField(r, ['status']).toLowerCase();
+          const status = rawStatus === 'nonaktif' ? 'nonaktif' : 'aktif';
+
+          const rawToken = pickField(r, ['qr_token', 'token']).toLowerCase();
+          const qrToken = isValidUuid(rawToken) ? rawToken : generateUuidV4();
+
+          validPayloads.push({
+            member_number: memberNumber,
+            full_name: fullName,
+            gender: gender,
+            organization: pickField(r, ['organization', 'organisasi']) || 'NUSA MEDIA CENTER',
+            position: pickField(r, ['position', 'jabatan']),
+            division: pickField(r, ['division', 'divisi']),
+            term: pickField(r, ['term', 'periode']) || '2026/2027',
+            status: status,
+            qr_token: qrToken,
+            photo_path: null
+          });
+        });
+
+        parsedImportRows = validPayloads;
+
+        const summaryEl = document.getElementById('importSummaryText');
+        const previewSec = document.getElementById('importPreviewSection');
+        const tableDiv = document.getElementById('importPreviewTable');
+
+        if (validPayloads.length === 0) {
+          summaryEl.textContent = 'Tidak ditemukan baris valid. Pastikan terdapat kolom member_number dan full_name.';
+          tableDiv.innerHTML = '';
+          previewSec.classList.remove('hidden');
+          return;
+        }
+
+        summaryEl.textContent = `${validPayloads.length} anggota siap diimpor` + (skippedCount > 0 ? ` (${skippedCount} baris kosong dilewati)` : '');
+
+        const previewRowsHtml = validPayloads.slice(0, 15).map(item => `
+          <tr>
+            <td>${item.member_number}</td>
+            <td>${item.full_name}</td>
+            <td>${item.position || '-'}</td>
+            <td>${item.division || '-'}</td>
+            <td>${item.status}</td>
+          </tr>
+        `).join('');
+
+        tableDiv.innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>No. Anggota</th>
+                <th>Nama Lengkap</th>
+                <th>Jabatan</th>
+                <th>Divisi</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>${previewRowsHtml}</tbody>
+          </table>
+        `;
+
+        previewSec.classList.remove('hidden');
+        document.getElementById('btnConfirmImport').disabled = false;
+      } catch (err) {
+        showAlert('Gagal membaca file impor: ' + err.message);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  async function executeImport() {
+    if (!parsedImportRows.length) return;
+    const btn = document.getElementById('btnConfirmImport');
+    btn.disabled = true;
+    btn.textContent = `Mengimpor ${parsedImportRows.length} data...`;
+
+    try {
+      const { error } = await sb.from('members').insert(parsedImportRows);
+      if (error) throw error;
+
+      showAlert(`Berhasil mengimpor ${parsedImportRows.length} anggota baru ke database!`, 'success');
+      closeImportModal();
+      loadMembers();
+    } catch (err) {
+      showAlert('Gagal mengimpor data ke Supabase: ' + err.message);
+      btn.disabled = false;
+      btn.textContent = 'Impor ke Database';
+    }
+  }
+
+  /* ==================== CRUD & CETAK KARTU ==================== */
   function openMemberModal() {
     document.getElementById('modalTitle').textContent = 'Tambah Anggota Baru';
     document.getElementById('memberForm').reset();
@@ -1028,20 +1376,13 @@
       }
 
       const tokenInput = document.getElementById('qr_token').value.trim().toLowerCase();
-      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tokenInput);
 
-      if (tokenInput && !isUuid) {
+      if (tokenInput && !isValidUuid(tokenInput)) {
         showAlert('Format Token QR harus berupa UUID valid atau dikosongkan agar dibuat otomatis.');
         return;
       }
 
-      const autoUuid = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
-        ? crypto.randomUUID()
-        : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c =>
-            (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4)).toString(16)
-          );
-
-      const qrToken = (tokenInput || autoUuid).toLowerCase();
+      const qrToken = (tokenInput || generateUuidV4()).toLowerCase();
       document.getElementById('qr_token').value = qrToken;
 
       const payload = {
