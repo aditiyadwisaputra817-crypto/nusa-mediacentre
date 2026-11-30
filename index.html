@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NUSA MEDIA CENTER — Kartu Anggota Digital</title>
+  <title>NUSA MEDIA CENTER — Kartu Anggota Digital & Jadwal Konten</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -56,7 +56,7 @@
 
     .form-group { margin-bottom: 14px; }
     label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 5px; color: #334155; }
-    input, select {
+    input, select, textarea {
       width: 100%;
       padding: 10px 12px;
       border: 1px solid var(--border);
@@ -65,7 +65,8 @@
       background: #fff;
       color: var(--text);
     }
-    input:focus, select:focus { outline: none; border-color: var(--purple-mid); }
+    textarea { resize: vertical; min-height: 70px; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--purple-mid); }
 
     .btn {
       display: inline-flex;
@@ -100,10 +101,37 @@
     .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
     .alert-success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
 
+    /* Tab Navigasi Dashboard Admin */
+    .admin-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: #e2e8f0;
+      padding: 5px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      padding: 10px 12px;
+      border: none;
+      border-radius: 9px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      background: transparent;
+      color: #475569;
+      transition: 0.15s;
+    }
+    .tab-btn.active {
+      background: #ffffff;
+      color: var(--purple-dark);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+
     .toolbar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
     .toolbar-row { display: flex; gap: 8px; flex-wrap: wrap; }
     .toolbar-row input { flex: 1; min-width: 180px; }
-    .toolbar-row select { width: 135px; }
+    .toolbar-row select { width: 145px; }
     .data-tools-row { display: flex; gap: 8px; flex-wrap: wrap; }
     .data-tools-row .btn { flex: 1; min-width: 120px; }
 
@@ -145,6 +173,55 @@
     .badge-aktif { background: #dcfce7; color: #166534; }
     .badge-nonaktif { background: #fee2e2; color: #991b1b; }
     .member-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+    /* Kartu Jadwal Konten */
+    .schedule-item {
+      padding: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--purple-mid);
+      border-radius: 12px;
+      margin-bottom: 10px;
+    }
+    .schedule-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .schedule-date {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--purple-mid);
+      background: #f3e8ff;
+      padding: 3px 9px;
+      border-radius: 99px;
+      display: inline-block;
+    }
+    .schedule-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--text);
+      margin: 6px 0 4px;
+    }
+    .schedule-meta {
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .schedule-notes {
+      margin-top: 8px;
+      padding: 8px 10px;
+      background: #f8fafc;
+      border-radius: 8px;
+      font-size: 0.79rem;
+      color: #334155;
+      line-height: 1.4;
+    }
+    .st-terjadwal { background: #fef3c7; color: #92400e; }
+    .st-produksi { background: #dbeafe; color: #1e40af; }
+    .st-tayang { background: #dcfce7; color: #166534; }
 
     .modal-backdrop {
       position: fixed;
@@ -437,7 +514,7 @@
 
     @media print {
       body { background: #fff; padding: 0; }
-      header, .container, #memberModal, #digitalCardModal, #importModal, #printCardModal .modal-header, .print-hide {
+      header, .container, #memberModal, #scheduleModal, #digitalCardModal, #importModal, #printCardModal .modal-header, .print-hide {
         display: none !important;
       }
       #printCardModal {
@@ -472,7 +549,8 @@
     <h1>NUSA MEDIA CENTER</h1>
     <span id="headerSubtitle">Sistem Manajemen Anggota</span>
   </div>
-  <div style="display:flex; gap:6px;">
+  <div style="display:flex; gap:6px; align-items:center;">
+    <button id="btnPublicSchedule" class="btn btn-sm btn-white" onclick="openPublicScheduleView()">📅 Jadwal Konten</button>
     <button id="btnConfig" class="btn btn-sm btn-white" onclick="openConfigModal()">⚙️ API</button>
     <button id="btnLogout" class="btn btn-sm btn-white hidden" onclick="logout()">Keluar</button>
   </div>
@@ -482,11 +560,47 @@
   <div id="globalAlert" class="alert"></div>
 
   <!-- VIEW KARTU DIGITAL SAAT DIBUKA LEWAT QR (?token=...) -->
-  <div id="qrScanCardView" class="card hidden">
-    <h2>Kartu Anggota Digital</h2>
-    <p class="sub">Data keanggotaan terverifikasi dari basis data <b>NUSA MEDIA CENTER</b>.</p>
-    <div id="scannedCardContainer"></div>
-    <div class="official-card-note">✓ Kartu Digital Resmi • NUSA MEDIA CENTER</div>
+  <div id="qrScanCardView" class="hidden">
+    <div class="card">
+      <h2>Kartu Anggota Digital</h2>
+      <p class="sub">Data keanggotaan terverifikasi dari basis data <b>NUSA MEDIA CENTER</b>.</p>
+      <div id="scannedCardContainer"></div>
+      <div class="official-card-note">✓ Kartu Digital Resmi • NUSA MEDIA CENTER</div>
+    </div>
+
+    <!-- JADWAL KONTEN READ-ONLY DI BAWAH KARTU DIGITAL ANGGOTA -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <h2 style="margin:0;">📅 Jadwal Konten Tim</h2>
+        <span class="badge st-produksi">Hanya Lihat</span>
+      </div>
+      <p class="sub" style="margin-bottom:12px;">Daftar agenda produksi dan publikasi konten terbaru untuk anggota.</p>
+      <div id="qrPublicScheduleList"></div>
+    </div>
+  </div>
+
+  <!-- VIEW JADWAL KONTEN PUBLIK / ANGGOTA (TANPA LOGIN & TANPA EDIT) -->
+  <div id="publicScheduleView" class="hidden">
+    <div class="card" style="padding:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+        <h2 style="margin:0;">📅 Jadwal Konten Anggota</h2>
+        <button class="btn btn-sm btn-outline" onclick="closePublicScheduleView()">← Login Admin</button>
+      </div>
+      <p class="sub" style="margin-bottom:12px;">Tampilan khusus anggota (hanya lihat). Perubahan jadwal hanya dapat dilakukan oleh Admin.</p>
+
+      <div class="toolbar-row" style="margin-bottom:10px;">
+        <input type="text" id="publicScheduleSearch" placeholder="Cari judul konten, platform, PJ..." oninput="renderPublicSchedules('publicScheduleList', 'publicScheduleSearch', 'publicScheduleStatusFilter')" />
+        <select id="publicScheduleStatusFilter" onchange="renderPublicSchedules('publicScheduleList', 'publicScheduleSearch', 'publicScheduleStatusFilter')">
+          <option value="all">Semua Status</option>
+          <option value="terjadwal">Terjadwal</option>
+          <option value="produksi">Produksi</option>
+          <option value="tayang">Tayang</option>
+        </select>
+      </div>
+      <div style="font-size:0.8rem; color:var(--muted);" id="publicScheduleCount">Memuat jadwal konten...</div>
+    </div>
+
+    <div id="publicScheduleList"></div>
   </div>
 
   <!-- VIEW 1: SETUP KONEKSI SUPABASE -->
@@ -521,31 +635,128 @@
     </form>
   </div>
 
-  <!-- VIEW 3: DASHBOARD ANGGOTA -->
+  <!-- VIEW 3: DASHBOARD ADMIN (TAB ANGGOTA & TAB JADWAL KONTEN) -->
   <div id="dashboardView" class="hidden">
-    <div class="card" style="padding:14px;">
-      <div class="toolbar">
-        <button class="btn btn-primary" onclick="openMemberModal()">+ Tambah Anggota Baru</button>
+    <div class="admin-tabs">
+      <button type="button" id="tabBtnMembers" class="tab-btn active" onclick="switchAdminTab('members')">👥 Data Anggota</button>
+      <button type="button" id="tabBtnSchedules" class="tab-btn" onclick="switchAdminTab('schedules')">📅 Jadwal Konten</button>
+    </div>
 
-        <div class="data-tools-row">
-          <button class="btn btn-sm btn-excel" onclick="exportMembers('xlsx')">📥 Ekspor Excel</button>
-          <button class="btn btn-sm btn-outline" onclick="exportMembers('csv')">📄 Ekspor CSV</button>
-          <button class="btn btn-sm btn-outline" onclick="openImportModal()">📤 Impor CSV/Excel</button>
+    <!-- PANEL TAB 1: ANGGOTA -->
+    <div id="adminMembersPanel">
+      <div class="card" style="padding:14px;">
+        <div class="toolbar">
+          <button class="btn btn-primary" onclick="openMemberModal()">+ Tambah Anggota Baru</button>
+
+          <div class="data-tools-row">
+            <button class="btn btn-sm btn-excel" onclick="exportMembers('xlsx')">📥 Ekspor Excel</button>
+            <button class="btn btn-sm btn-outline" onclick="exportMembers('csv')">📄 Ekspor CSV</button>
+            <button class="btn btn-sm btn-outline" onclick="openImportModal()">📤 Impor CSV/Excel</button>
+          </div>
+
+          <div class="toolbar-row">
+            <input type="text" id="searchInput" placeholder="Cari nama, nomor, jabatan..." oninput="renderMembers()" />
+            <select id="statusFilter" onchange="renderMembers()">
+              <option value="all">Semua Status</option>
+              <option value="aktif">Aktif</option>
+              <option value="nonaktif">Nonaktif</option>
+            </select>
+          </div>
         </div>
+        <div style="font-size:0.8rem; color:var(--muted);" id="memberCount">Memuat data anggota...</div>
+      </div>
 
-        <div class="toolbar-row">
-          <input type="text" id="searchInput" placeholder="Cari nama, nomor, jabatan..." oninput="renderMembers()" />
-          <select id="statusFilter" onchange="renderMembers()">
-            <option value="all">Semua Status</option>
-            <option value="aktif">Aktif</option>
-            <option value="nonaktif">Nonaktif</option>
+      <div id="memberList"></div>
+    </div>
+
+    <!-- PANEL TAB 2: KELOLA JADWAL KONTEN (KHUSUS ADMIN) -->
+    <div id="adminSchedulesPanel" class="hidden">
+      <div class="card" style="padding:14px;">
+        <div class="toolbar">
+          <button class="btn btn-primary" onclick="openScheduleModal()">+ Tambah Jadwal Konten</button>
+
+          <div class="data-tools-row">
+            <button class="btn btn-sm btn-outline" onclick="copyPublicScheduleLink()">🔗 Salin Link Jadwal Anggota</button>
+          </div>
+
+          <div class="toolbar-row">
+            <input type="text" id="adminScheduleSearch" placeholder="Cari judul konten, platform, PJ..." oninput="renderAdminSchedules()" />
+            <select id="adminScheduleStatusFilter" onchange="renderAdminSchedules()">
+              <option value="all">Semua Status</option>
+              <option value="terjadwal">Terjadwal</option>
+              <option value="produksi">Produksi</option>
+              <option value="tayang">Tayang</option>
+            </select>
+          </div>
+        </div>
+        <div style="font-size:0.8rem; color:var(--muted);" id="adminScheduleCount">Memuat jadwal konten...</div>
+      </div>
+
+      <div id="adminScheduleList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL FORM JADWAL KONTEN (ADMIN) -->
+<div id="scheduleModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="scheduleModalTitle" style="margin:0;">Tambah Jadwal Konten</h2>
+      <button class="close-btn" onclick="closeScheduleModal()">&times;</button>
+    </div>
+    <form id="scheduleForm" onsubmit="saveSchedule(event)">
+      <input type="hidden" id="scheduleId" />
+
+      <div class="form-group">
+        <label>Judul / Tema Konten *</label>
+        <input type="text" id="sch_title" required placeholder="Contoh: Reels Liputan Kegiatan Sekolah" />
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Tanggal Tayang *</label>
+          <input type="date" id="sch_publish_date" required />
+        </div>
+        <div class="form-group">
+          <label>Jam Tayang</label>
+          <input type="text" id="sch_publish_time" placeholder="Contoh: 16:00 WIB" />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Platform</label>
+          <select id="sch_platform">
+            <option value="Instagram">Instagram</option>
+            <option value="TikTok">TikTok</option>
+            <option value="YouTube">YouTube</option>
+            <option value="Facebook">Facebook</option>
+            <option value="Website">Website</option>
+            <option value="Multi-Platform">Multi-Platform</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select id="sch_status">
+            <option value="terjadwal">Terjadwal</option>
+            <option value="produksi">Produksi</option>
+            <option value="tayang">Tayang</option>
           </select>
         </div>
       </div>
-      <div style="font-size:0.8rem; color:var(--muted);" id="memberCount">Memuat data anggota...</div>
-    </div>
 
-    <div id="memberList"></div>
+      <div class="form-group">
+        <label>Penanggung Jawab (PJ / Tim)</label>
+        <input type="text" id="sch_pic_name" placeholder="Contoh: Tim Editing / Nama Anggota" />
+      </div>
+
+      <div class="form-group">
+        <label>Catatan / Brief Singkat</label>
+        <textarea id="sch_notes" placeholder="Keterangan konsep, caption, atau kebutuhan liputan..."></textarea>
+      </div>
+
+      <button type="submit" class="btn btn-primary" id="btnSaveSchedule">Simpan Jadwal Konten</button>
+    </form>
   </div>
 </div>
 
@@ -730,6 +941,7 @@
 
   let sb = null;
   let allMembers = [];
+  let allSchedules = [];
   let photoUrlCache = {};
   let parsedImportRows = [];
 
@@ -744,6 +956,24 @@
 
   function isValidUuid(str) {
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test((str || '').trim());
+  }
+
+  function escapeHtml(text) {
+    return String(text || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function formatIndoDate(dateStr) {
+    if (!dateStr) return '-';
+    const parts = String(dateStr).split('-');
+    if (parts.length !== 3) return dateStr;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const d = parseInt(parts[2], 10);
+    const m = months[parseInt(parts[1], 10) - 1] || parts[1];
+    return `${d} ${m} ${parts[0]}`;
   }
 
   function getActiveConfig() {
@@ -763,7 +993,7 @@
   }
 
   function showView(viewId) {
-    ['qrScanCardView', 'setupView', 'loginView', 'dashboardView'].forEach(id => {
+    ['qrScanCardView', 'publicScheduleView', 'setupView', 'loginView', 'dashboardView'].forEach(id => {
       document.getElementById(id).classList.toggle('hidden', id !== viewId);
     });
   }
@@ -787,17 +1017,17 @@
     return `
       <div class="digital-member-card">
         <div class="dm-header">
-          <span>${(m.organization || 'NUSA MEDIA CENTER').toUpperCase()}</span>
-          <span>${m.term || '2026/2027'}</span>
+          <span>${escapeHtml((m.organization || 'NUSA MEDIA CENTER').toUpperCase())}</span>
+          <span>${escapeHtml(m.term || '2026/2027')}</span>
         </div>
         <div class="dm-body">
           ${imgUrl
-            ? `<img src="${imgUrl}" class="dm-photo" alt="${m.full_name}" />`
+            ? `<img src="${imgUrl}" class="dm-photo" alt="${escapeHtml(m.full_name)}" />`
             : `<div class="dm-photo">${initials}</div>`}
           <div>
-            <div class="dm-name">${(m.full_name || '-').toUpperCase()}</div>
-            <div class="dm-row"><b>No. Anggota:</b> ${m.member_number || '-'}</div>
-            <div class="dm-row"><b>Jabatan:</b> ${roleText}</div>
+            <div class="dm-name">${escapeHtml((m.full_name || '-').toUpperCase())}</div>
+            <div class="dm-row"><b>No. Anggota:</b> ${escapeHtml(m.member_number || '-')}</div>
+            <div class="dm-row"><b>Jabatan:</b> ${escapeHtml(roleText)}</div>
             <div class="dm-row"><b>Status:</b> <span class="dm-status-pill ${statusPillClass}">${statusLabel}</span></div>
           </div>
         </div>
@@ -839,10 +1069,13 @@
       const params = new URLSearchParams(window.location.search);
       const hasTokenParam = params.has('token');
       const rawToken = params.get('token') || '';
+      const isScheduleMode = params.get('view') === 'jadwal';
 
+      // MODE 1: PEMINDAIAN QR KARTU ANGGOTA (?token=...)
       if (hasTokenParam) {
         document.getElementById('btnConfig').classList.add('hidden');
         document.getElementById('btnLogout').classList.add('hidden');
+        document.getElementById('btnPublicSchedule').classList.add('hidden');
         document.getElementById('headerSubtitle').textContent = 'Verifikasi Kartu Anggota Digital';
         showView('qrScanCardView');
 
@@ -859,7 +1092,7 @@
         }
 
         if (!isValidUuid(cleanToken)) {
-          container.innerHTML = `<div class="card" style="color:var(--danger);">Format token tidak valid atau terpotong: <b>${cleanToken}</b></div>`;
+          container.innerHTML = `<div class="card" style="color:var(--danger);">Format token tidak valid atau terpotong: <b>${escapeHtml(cleanToken)}</b></div>`;
           return;
         }
 
@@ -872,12 +1105,12 @@
           .maybeSingle();
 
         if (error) {
-          container.innerHTML = `<div class="card" style="color:var(--danger);">Gagal membaca data anggota: ${error.message}</div>`;
+          container.innerHTML = `<div class="card" style="color:var(--danger);">Gagal membaca data anggota: ${escapeHtml(error.message)}</div>`;
           return;
         }
 
         if (!data) {
-          container.innerHTML = `<div class="card" style="color:var(--danger);">Data anggota untuk token <b>${cleanToken}</b> tidak ditemukan di basis data.</div>`;
+          container.innerHTML = `<div class="card" style="color:var(--danger);">Data anggota untuk token <b>${escapeHtml(cleanToken)}</b> tidak ditemukan di basis data.</div>`;
           return;
         }
 
@@ -887,9 +1120,20 @@
           signedUrl = sData?.signedUrl || null;
         }
         container.innerHTML = buildDigitalCardHtml(data, signedUrl);
+
+        // Muat jadwal konten read-only di bawah kartu digital anggota
+        await loadSchedules(true);
+        renderPublicSchedules('qrPublicScheduleList');
         return;
       }
 
+      // MODE 2: HALAMAN JADWAL KONTEN PUBLIK (?view=jadwal)
+      if (isScheduleMode) {
+        await openPublicScheduleView();
+        return;
+      }
+
+      // MODE 3: LOGIN ATAU DASHBOARD ADMIN
       document.getElementById('headerSubtitle').textContent = 'Sistem Manajemen Anggota';
       document.getElementById('btnConfig').classList.remove('hidden');
       const { data: { session }, error } = await sb.auth.getSession();
@@ -897,15 +1141,47 @@
 
       if (session) {
         document.getElementById('btnLogout').classList.remove('hidden');
+        document.getElementById('btnPublicSchedule').classList.add('hidden');
         showView('dashboardView');
         loadMembers();
+        loadSchedules(false);
       } else {
         document.getElementById('btnLogout').classList.add('hidden');
+        document.getElementById('btnPublicSchedule').classList.remove('hidden');
         showView('loginView');
       }
     } catch (err) {
       showAlert('Gagal menghubungkan ke Supabase: ' + err.message);
       showView('setupView');
+    }
+  }
+
+  async function openPublicScheduleView() {
+    document.getElementById('btnConfig').classList.add('hidden');
+    document.getElementById('btnLogout').classList.add('hidden');
+    document.getElementById('btnPublicSchedule').classList.add('hidden');
+    document.getElementById('headerSubtitle').textContent = 'Jadwal Konten Anggota (Hanya Lihat)';
+    showView('publicScheduleView');
+    await loadSchedules(true);
+    renderPublicSchedules('publicScheduleList', 'publicScheduleSearch', 'publicScheduleStatusFilter');
+  }
+
+  function closePublicScheduleView() {
+    if (window.location.search.includes('view=jadwal')) {
+      window.location.href = `${window.location.origin}${window.location.pathname}`;
+      return;
+    }
+    initApp();
+  }
+
+  function switchAdminTab(tab) {
+    const isMembers = tab === 'members';
+    document.getElementById('tabBtnMembers').classList.toggle('active', isMembers);
+    document.getElementById('tabBtnSchedules').classList.toggle('active', !isMembers);
+    document.getElementById('adminMembersPanel').classList.toggle('hidden', !isMembers);
+    document.getElementById('adminSchedulesPanel').classList.toggle('hidden', isMembers);
+    if (!isMembers) {
+      loadSchedules(false);
     }
   }
 
@@ -934,6 +1210,240 @@
     initApp();
   }
 
+  /* ==================== FITUR JADWAL KONTEN (READ-ONLY ANGGOTA & CRUD ADMIN) ==================== */
+  async function loadSchedules(isReadOnlyView = false) {
+    const { data, error } = await sb
+      .from('content_schedules')
+      .select('*')
+      .order('publish_date', { ascending: true })
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      const msg = error.message.includes('does not exist')
+        ? 'Tabel content_schedules belum dibuat di Supabase. Jalankan SQL pembuatan tabel terlebih dahulu.'
+        : 'Gagal memuat jadwal konten: ' + error.message;
+      if (isReadOnlyView) {
+        const target = document.getElementById('publicScheduleList') || document.getElementById('qrPublicScheduleList');
+        if (target) target.innerHTML = `<div class="card" style="color:var(--danger);">${escapeHtml(msg)}</div>`;
+      } else {
+        showAlert(msg);
+      }
+      return;
+    }
+
+    allSchedules = data || [];
+    if (!isReadOnlyView) {
+      renderAdminSchedules();
+    }
+  }
+
+  function getStatusScheduleBadge(stRaw) {
+    const st = (stRaw || 'terjadwal').toLowerCase();
+    if (st === 'tayang') return { cls: 'st-tayang', label: 'Tayang' };
+    if (st === 'produksi') return { cls: 'st-produksi', label: 'Produksi' };
+    return { cls: 'st-terjadwal', label: 'Terjadwal' };
+  }
+
+  function renderPublicSchedules(containerId, searchInputId = null, filterSelectId = null) {
+    const q = searchInputId ? (document.getElementById(searchInputId)?.value || '').toLowerCase() : '';
+    const stFilter = filterSelectId ? (document.getElementById(filterSelectId)?.value || 'all') : 'all';
+
+    const filtered = allSchedules.filter(item => {
+      const matchText =
+        (item.title || '').toLowerCase().includes(q) ||
+        (item.platform || '').toLowerCase().includes(q) ||
+        (item.pic_name || '').toLowerCase().includes(q) ||
+        (item.notes || '').toLowerCase().includes(q);
+      const matchStatus = stFilter === 'all' || (item.status || 'terjadwal').toLowerCase() === stFilter;
+      return matchText && matchStatus;
+    });
+
+    const countEl = document.getElementById('publicScheduleCount');
+    if (countEl && containerId === 'publicScheduleList') {
+      countEl.textContent = `Menampilkan ${filtered.length} jadwal konten`;
+    }
+
+    const listEl = document.getElementById(containerId);
+    if (!listEl) return;
+    listEl.innerHTML = '';
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div style="text-align:center; color:var(--muted); font-size:0.84rem; padding:12px;">Belum ada jadwal konten yang tersedia.</div>';
+      return;
+    }
+
+    filtered.forEach(item => {
+      const stInfo = getStatusScheduleBadge(item.status);
+      const timePart = item.publish_time ? ` • ${escapeHtml(item.publish_time)}` : '';
+      const card = document.createElement('div');
+      card.className = 'schedule-item';
+      card.innerHTML = `
+        <div class="schedule-top">
+          <span class="schedule-date">📅 ${formatIndoDate(item.publish_date)}${timePart}</span>
+          <span class="badge ${stInfo.cls}" style="margin:0;">${stInfo.label}</span>
+        </div>
+        <div class="schedule-title">${escapeHtml(item.title)}</div>
+        <div class="schedule-meta">
+          <b>Platform:</b> ${escapeHtml(item.platform || '-')} • <b>PJ:</b> ${escapeHtml(item.pic_name || '-')}
+        </div>
+        ${item.notes ? `<div class="schedule-notes">${escapeHtml(item.notes)}</div>` : ''}
+      `;
+      listEl.appendChild(card);
+    });
+  }
+
+  function renderAdminSchedules() {
+    const q = (document.getElementById('adminScheduleSearch')?.value || '').toLowerCase();
+    const stFilter = document.getElementById('adminScheduleStatusFilter')?.value || 'all';
+
+    const filtered = allSchedules.filter(item => {
+      const matchText =
+        (item.title || '').toLowerCase().includes(q) ||
+        (item.platform || '').toLowerCase().includes(q) ||
+        (item.pic_name || '').toLowerCase().includes(q) ||
+        (item.notes || '').toLowerCase().includes(q);
+      const matchStatus = stFilter === 'all' || (item.status || 'terjadwal').toLowerCase() === stFilter;
+      return matchText && matchStatus;
+    });
+
+    document.getElementById('adminScheduleCount').textContent = `Menampilkan ${filtered.length} dari ${allSchedules.length} jadwal konten`;
+    const listEl = document.getElementById('adminScheduleList');
+    listEl.innerHTML = '';
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div class="card" style="text-align:center; color:var(--muted);">Belum ada jadwal konten. Klik "+ Tambah Jadwal Konten" untuk membuat jadwal baru.</div>';
+      return;
+    }
+
+    filtered.forEach(item => {
+      const stInfo = getStatusScheduleBadge(item.status);
+      const timePart = item.publish_time ? ` • ${escapeHtml(item.publish_time)}` : '';
+      const safeJson = JSON.stringify(item).replace(/'/g, "&#39;");
+
+      const card = document.createElement('div');
+      card.className = 'schedule-item';
+      card.innerHTML = `
+        <div class="schedule-top">
+          <span class="schedule-date">📅 ${formatIndoDate(item.publish_date)}${timePart}</span>
+          <span class="badge ${stInfo.cls}" style="margin:0;">${stInfo.label}</span>
+        </div>
+        <div class="schedule-title">${escapeHtml(item.title)}</div>
+        <div class="schedule-meta">
+          <b>Platform:</b> ${escapeHtml(item.platform || '-')} • <b>PJ:</b> ${escapeHtml(item.pic_name || '-')}
+        </div>
+        ${item.notes ? `<div class="schedule-notes">${escapeHtml(item.notes)}</div>` : ''}
+        <div class="member-actions">
+          <button class="btn btn-sm btn-outline" onclick='editSchedule(${safeJson})'>Edit</button>
+          <button class="btn btn-sm btn-outline" onclick="cycleScheduleStatus('${item.id}', '${(item.status || 'terjadwal').toLowerCase()}')">Ubah Status</button>
+          <button class="btn btn-sm btn-danger" onclick='deleteSchedule(${safeJson})'>Hapus</button>
+        </div>
+      `;
+      listEl.appendChild(card);
+    });
+  }
+
+  function openScheduleModal() {
+    document.getElementById('scheduleModalTitle').textContent = 'Tambah Jadwal Konten';
+    document.getElementById('scheduleForm').reset();
+    document.getElementById('scheduleId').value = '';
+    document.getElementById('sch_publish_date').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('scheduleModal').style.display = 'flex';
+  }
+
+  function editSchedule(item) {
+    document.getElementById('scheduleModalTitle').textContent = 'Edit Jadwal Konten';
+    document.getElementById('scheduleId').value = item.id;
+    document.getElementById('sch_title').value = item.title || '';
+    document.getElementById('sch_publish_date').value = item.publish_date || '';
+    document.getElementById('sch_publish_time').value = item.publish_time || '';
+    document.getElementById('sch_platform').value = item.platform || 'Instagram';
+    document.getElementById('sch_status').value = (item.status || 'terjadwal').toLowerCase();
+    document.getElementById('sch_pic_name').value = item.pic_name || '';
+    document.getElementById('sch_notes').value = item.notes || '';
+    document.getElementById('scheduleModal').style.display = 'flex';
+  }
+
+  function closeScheduleModal() {
+    document.getElementById('scheduleModal').style.display = 'none';
+  }
+
+  async function saveSchedule(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btnSaveSchedule');
+    btn.disabled = true;
+    btn.textContent = 'Menyimpan...';
+
+    try {
+      const id = document.getElementById('scheduleId').value;
+      const payload = {
+        title: document.getElementById('sch_title').value.trim(),
+        publish_date: document.getElementById('sch_publish_date').value,
+        publish_time: document.getElementById('sch_publish_time').value.trim(),
+        platform: document.getElementById('sch_platform').value,
+        status: document.getElementById('sch_status').value,
+        pic_name: document.getElementById('sch_pic_name').value.trim(),
+        notes: document.getElementById('sch_notes').value.trim()
+      };
+
+      if (id) {
+        const { error } = await sb.from('content_schedules').update(payload).eq('id', id);
+        if (error) throw error;
+        showAlert('Jadwal konten berhasil diperbarui!', 'success');
+      } else {
+        const { error } = await sb.from('content_schedules').insert([payload]);
+        if (error) throw error;
+        showAlert('Jadwal konten baru berhasil ditambahkan!', 'success');
+      }
+
+      closeScheduleModal();
+      loadSchedules(false);
+    } catch (err) {
+      showAlert('Gagal menyimpan jadwal: ' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Simpan Jadwal Konten';
+    }
+  }
+
+  async function cycleScheduleStatus(id, currentStatus) {
+    const order = ['terjadwal', 'produksi', 'tayang'];
+    const next = order[(order.indexOf(currentStatus) + 1) % order.length];
+    const { error } = await sb.from('content_schedules').update({ status: next }).eq('id', id);
+    if (error) {
+      showAlert('Gagal mengubah status jadwal: ' + error.message);
+    } else {
+      showAlert(`Status jadwal diubah menjadi ${next}.`, 'success');
+      loadSchedules(false);
+    }
+  }
+
+  async function deleteSchedule(item) {
+    const yakin = confirm(`Hapus jadwal konten "${item.title}"?`);
+    if (!yakin) return;
+
+    const { error } = await sb.from('content_schedules').delete().eq('id', item.id);
+    if (error) {
+      showAlert('Gagal menghapus jadwal: ' + error.message);
+    } else {
+      showAlert('Jadwal konten berhasil dihapus.', 'success');
+      loadSchedules(false);
+    }
+  }
+
+  function copyPublicScheduleLink() {
+    const url = `${window.location.origin}${window.location.pathname}?view=jadwal`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(() => {
+        showAlert('Tautan jadwal konten anggota berhasil disalin! Siap dibagikan ke grup anggota.', 'success');
+      }).catch(() => {
+        prompt('Salin tautan jadwal konten anggota berikut:', url);
+      });
+    } else {
+      prompt('Salin tautan jadwal konten anggota berikut:', url);
+    }
+  }
+
+  /* ==================== KOMPRESI FOTO & MANAJEMEN ANGGOTA ==================== */
   async function compressImageFile(file, maxWidth = 800, quality = 0.8) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -1034,15 +1544,15 @@
       item.className = 'member-item';
       item.innerHTML = `
         ${imgUrl
-          ? `<img src="${imgUrl}" class="avatar" alt="${m.full_name}" />`
+          ? `<img src="${imgUrl}" class="avatar" alt="${escapeHtml(m.full_name)}" />`
           : `<div class="avatar">${initials}</div>`}
         <div class="member-info">
-          <div class="member-name">${m.full_name || '-'}</div>
+          <div class="member-name">${escapeHtml(m.full_name || '-')}</div>
           <div class="member-meta">
-            <b>${m.member_number || '-'}</b> • ${m.position || '-'} (${m.division || '-'})<br/>
-            ${m.organization || 'NUSA MEDIA CENTER'} ${m.term ? '• ' + m.term : ''}
+            <b>${escapeHtml(m.member_number || '-')}</b> • ${escapeHtml(m.position || '-')} (${escapeHtml(m.division || '-')})<br/>
+            ${escapeHtml(m.organization || 'NUSA MEDIA CENTER')} ${m.term ? '• ' + escapeHtml(m.term) : ''}
           </div>
-          <span class="badge ${badgeClass}">${m.status || 'aktif'}</span>
+          <span class="badge ${badgeClass}">${escapeHtml(m.status || 'aktif')}</span>
           <div class="member-actions">
             <button class="btn btn-sm btn-outline" onclick='editMember(${safeJson})'>Edit</button>
             <button class="btn btn-sm btn-outline" onclick='openPrintCardModal(${safeJson})'>Cetak Kartu</button>
@@ -1087,17 +1597,8 @@
 
     const worksheet = XLSX.utils.json_to_sheet(rows);
     worksheet['!cols'] = [
-      { wch: 5 },
-      { wch: 16 },
-      { wch: 28 },
-      { wch: 14 },
-      { wch: 22 },
-      { wch: 18 },
-      { wch: 18 },
-      { wch: 12 },
-      { wch: 10 },
-      { wch: 38 },
-      { wch: 65 }
+      { wch: 5 }, { wch: 16 }, { wch: 28 }, { wch: 14 }, { wch: 22 },
+      { wch: 18 }, { wch: 18 }, { wch: 12 }, { wch: 10 }, { wch: 38 }, { wch: 65 }
     ];
 
     const workbook = XLSX.utils.book_new();
@@ -1260,11 +1761,11 @@
 
         const previewRowsHtml = validPayloads.slice(0, 15).map(item => `
           <tr>
-            <td>${item.member_number}</td>
-            <td>${item.full_name}</td>
-            <td>${item.position || '-'}</td>
-            <td>${item.division || '-'}</td>
-            <td>${item.status}</td>
+            <td>${escapeHtml(item.member_number)}</td>
+            <td>${escapeHtml(item.full_name)}</td>
+            <td>${escapeHtml(item.position || '-')}</td>
+            <td>${escapeHtml(item.division || '-')}</td>
+            <td>${escapeHtml(item.status)}</td>
           </tr>
         `).join('');
 
@@ -1312,7 +1813,7 @@
     }
   }
 
-  /* ==================== CRUD & CETAK KARTU ==================== */
+  /* ==================== CRUD ANGGOTA & CETAK KARTU ==================== */
   function openMemberModal() {
     document.getElementById('modalTitle').textContent = 'Tambah Anggota Baru';
     document.getElementById('memberForm').reset();
